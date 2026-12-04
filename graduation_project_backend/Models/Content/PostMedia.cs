@@ -1,4 +1,5 @@
-using graduation_project_backend.Models.User;
+
+using graduation_project_backend.Models.Media;
 
 namespace graduation_project_backend.Models.Content;
 
@@ -12,4 +13,5 @@ public sealed class PostMedia
     public int SortOrder { get; set; }
 
     public Post Post { get; set; } = null!;
+    public MediaFile MediaFile { get; set; } = null!;
 }
