@@ -1255,7 +1255,7 @@ namespace graduation_project_backend.Migrations
                         .HasMaxLength(12000)
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid>("CorrectOptionId")
+                    b.Property<Guid?>("CorrectOptionId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("DisplayOrder")
@@ -2747,8 +2747,7 @@ namespace graduation_project_backend.Migrations
                         .WithMany()
                         .HasForeignKey("Id", "CorrectOptionId")
                         .HasPrincipalKey("ExamQuestionId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CorrectOption");
 
