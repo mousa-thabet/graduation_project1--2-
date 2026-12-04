@@ -11,6 +11,8 @@ using graduation_project_backend.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using graduation_project_backend.Models.Profile;
+using System.Data;
 
 namespace graduation_project_backend.Services;
 
@@ -74,11 +76,15 @@ public sealed class AuthService : IAuthService
             return ServiceResult<AuthResponse>.Failure("Registration could not be completed.");
         }
 
+        var now = DateTime.UtcNow;
+
         var user = new ApplicationUser
         {
             Id = Guid.NewGuid(),
             UserName = username,
             Email = email,
+            DisplayName = username,
+            CreatedAtUtc = now,
             EmailConfirmed = false
         };
 
@@ -105,6 +111,19 @@ public sealed class AuthService : IAuthService
             return ServiceResult<AuthResponse>.Failure("Registration could not be completed.");
         }
 
+        _dbContext.UserStudyProfiles.Add(new UserStudyProfile
+        {
+            UserId = user.Id,
+            JoinedAtUtc = now
+        });
+
+        _dbContext.UserCommunityProfiles.Add(new UserCommunityProfile
+        {
+            UserId = user.Id,
+            JoinedAtUtc = now
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
         return ServiceResult<AuthResponse>.Success(await CreateAuthResponseAsync(user));
     }
 
@@ -121,7 +140,11 @@ public sealed class AuthService : IAuthService
         {
             return ServiceResult<AuthResponse>.Failure("Invalid account or password.");
         }
-
+        if (!user.IsActive || user.IsDeleted)
+        {
+            return ServiceResult<AuthResponse>.Failure(
+                "Invalid account or password.");
+        }
         var signInResult = await _signInManager.CheckPasswordSignInAsync(
             user,
             request.Password,
@@ -148,9 +171,9 @@ public sealed class AuthService : IAuthService
         }
 
         var user = await _userManager.FindByIdAsync(userId.ToString());
-        return user is null
-            ? ServiceResult<UserResponse>.Failure("The authenticated user could not be resolved.")
-            : ServiceResult<UserResponse>.Success(await ToUserResponseAsync(user));
+        return user is null || !user.IsActive || user.IsDeleted
+                ? ServiceResult<UserResponse>.Failure("The authenticated user could not be resolved.")
+                : ServiceResult<UserResponse>.Success(await ToUserResponseAsync(user));
     }
 
     public async Task<PasswordResetRequestStatus> RequestPasswordResetAsync(
@@ -221,10 +244,13 @@ public sealed class AuthService : IAuthService
     }
 
     public async Task<PasswordResetStatus> ResetPasswordAsync(
-        ResetPasswordRequest request,
-        CancellationToken cancellationToken = default)
+    ResetPasswordRequest request,
+    CancellationToken cancellationToken = default)
     {
-        if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
+        if (!string.Equals(
+            request.NewPassword,
+            request.ConfirmPassword,
+            StringComparison.Ordinal))
         {
             return PasswordResetStatus.InvalidRequest;
         }
@@ -239,8 +265,16 @@ public sealed class AuthService : IAuthService
             return PasswordResetStatus.InvalidRequest;
         }
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
         var resetCode = await _dbContext.PasswordResetCodes
-            .Where(code => code.UserId == user.Id && code.UsedAtUtc == null && code.RevokedAtUtc == null)
+            .Where(code =>
+                code.UserId == user.Id &&
+                code.UsedAtUtc == null &&
+                code.RevokedAtUtc == null)
             .OrderByDescending(code => code.CreatedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -259,16 +293,21 @@ public sealed class AuthService : IAuthService
         if (verificationResult == PasswordVerificationResult.Failed)
         {
             resetCode.FailedAttempts++;
+
             if (resetCode.FailedAttempts >= MaxResetAttempts)
             {
                 resetCode.RevokedAtUtc = DateTime.UtcNow;
             }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
             return PasswordResetStatus.InvalidRequest;
         }
 
-        var identityToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var identityToken =
+            await _userManager.GeneratePasswordResetTokenAsync(user);
+
         var resetResult = await _userManager.ResetPasswordAsync(
             user,
             identityToken,
@@ -280,7 +319,9 @@ public sealed class AuthService : IAuthService
         }
 
         resetCode.UsedAtUtc = DateTime.UtcNow;
+
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return PasswordResetStatus.Succeeded;
     }

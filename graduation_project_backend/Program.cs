@@ -111,6 +111,33 @@ builder.Services
 
                 ClockSkew = TimeSpan.FromMinutes(1)
             };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userIdValue =
+                    context.Principal?.FindFirst(
+                        System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                    ?? context.Principal?.FindFirst(
+                        System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value;
+
+                if (!Guid.TryParse(userIdValue, out var userId))
+                {
+                    context.Fail("Invalid user token.");
+                    return;
+                }
+
+                var userManager = context.HttpContext.RequestServices
+                    .GetRequiredService<UserManager<ApplicationUser>>();
+
+                var user = await userManager.FindByIdAsync(userId.ToString());
+
+                if (user is null || !user.IsActive || user.IsDeleted)
+                {
+                    context.Fail("User account is inactive or deleted.");
+                }
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>

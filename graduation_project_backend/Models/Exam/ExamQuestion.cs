@@ -6,14 +6,14 @@ public sealed class ExamQuestion
     public Guid ExamVersionId { get; set; }
     public int DisplayOrder { get; set; }
     public string Text { get; set; } = string.Empty;
-    public Guid CorrectOptionId { get; set; }
+    public Guid? CorrectOptionId { get; set; }
     public Guid? ImageMediaId { get; set; }
     public string? TableJson { get; set; }
     public string? Code { get; set; }
     public string? Explanation { get; set; }
 
     public ExamVersion ExamVersion { get; set; } = null!;
-    public ExamQuestionOption CorrectOption { get; set; } = null!;
+    public ExamQuestionOption? CorrectOption { get; set; } = null!;
     public ICollection<ExamQuestionOption> Options { get; set; } = new List<ExamQuestionOption>();
     public ICollection<ExamAnswer> Answers { get; set; } = new List<ExamAnswer>();
 }
