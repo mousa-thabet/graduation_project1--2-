@@ -68,6 +68,7 @@ builder.Services
     .AddDefaultTokenProviders();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICommunityService, CommunityService>();
 builder.Services.AddSingleton<IEmailSender, UnavailableEmailSender>();
 builder.Services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher<PasswordResetCode>>();
 builder.Services
