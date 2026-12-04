@@ -6,6 +6,7 @@ using graduation_project_backend.Models.User;
 using graduation_project_backend.Services;
 using graduation_project_backend.Services.Email;
 using graduation_project_backend.Services.Interfaces;
+using graduation_project_backend.Services.Media;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,10 @@ builder.Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<IEmailSender, UnavailableEmailSender>();
 builder.Services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher<PasswordResetCode>>();
+builder.Services
+    .AddOptions<MediaStorageOptions>()
+    .Bind(builder.Configuration.GetSection(MediaStorageOptions.SectionName));
+builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
 
 // JWT Authentication
 builder.Services

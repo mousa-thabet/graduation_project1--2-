@@ -2,10 +2,13 @@ using graduation_project_backend.Models.Auth;
 using graduation_project_backend.Models.Badge;
 using graduation_project_backend.Models.Community;
 using graduation_project_backend.Models.Content;
+using graduation_project_backend.Models.Course;
 using graduation_project_backend.Models.Exam;
 using graduation_project_backend.Models.Profile;
 using graduation_project_backend.Models.Social;
+using graduation_project_backend.Models.Study;
 using graduation_project_backend.Models.User;
+using graduation_project_backend.Models.Media;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -37,12 +40,26 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser, Id
     public DbSet<Poll> Polls => Set<Poll>();
     public DbSet<PollOption> PollOptions => Set<PollOption>();
     public DbSet<PollVote> PollVotes => Set<PollVote>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<CourseLesson> CourseLessons => Set<CourseLesson>();
+    public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
+    public DbSet<CourseLessonProgress> CourseLessonProgress => Set<CourseLessonProgress>();
     public DbSet<Exam> Exams => Set<Exam>();
     public DbSet<ExamVersion> ExamVersions => Set<ExamVersion>();
     public DbSet<ExamQuestion> ExamQuestions => Set<ExamQuestion>();
     public DbSet<ExamQuestionOption> ExamQuestionOptions => Set<ExamQuestionOption>();
     public DbSet<ExamAttempt> ExamAttempts => Set<ExamAttempt>();
     public DbSet<ExamAnswer> ExamAnswers => Set<ExamAnswer>();
+    public DbSet<StudySession> StudySessions => Set<StudySession>();
+    public DbSet<StudySessionSegment> StudySessionSegments => Set<StudySessionSegment>();
+    public DbSet<StudySessionMediaSnapshot> StudySessionMediaSnapshots => Set<StudySessionMediaSnapshot>();
+    public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+    public DbSet<LibraryItem> LibraryItems => Set<LibraryItem>();
+    public DbSet<UserLibraryItem> UserLibraryItems => Set<UserLibraryItem>();
+    public DbSet<SessionLibraryItem> SessionLibraryItems => Set<SessionLibraryItem>();
+    public DbSet<StudyRoom> StudyRooms => Set<StudyRoom>();
+    public DbSet<StudyRoomParticipant> StudyRoomParticipants => Set<StudyRoomParticipant>();
+    public DbSet<StudyRoomMessage> StudyRoomMessages => Set<StudyRoomMessage>();
 
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
         : base(options)
