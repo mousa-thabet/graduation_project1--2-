@@ -364,8 +364,23 @@ public sealed class ExamService : IExamService
         CancellationToken cancellationToken = default)
     {
         var attempt = await _dbContext.ExamAttempts
-            .Include(item => item.ExamVersion)
-            .FirstOrDefaultAsync(item => item.Id == attemptId, cancellationToken);
+            .AsNoTracking()
+            .Where(item => item.Id == attemptId)
+            .Select(item => new
+            {
+                item.Id,
+                item.UserId,
+                item.ExamId,
+                item.ExamVersionId,
+                item.StartedAtUtc,
+                item.SubmittedAtUtc,
+                item.TotalQuestions,
+                item.ExamVersion.VersionNumber,
+                item.ExamVersion.Title,
+                item.ExamVersion.Description,
+                item.ExamVersion.DurationMinutes
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (attempt is null)
         {
@@ -386,7 +401,7 @@ public sealed class ExamService : IExamService
         }
 
         var nowUtc = DateTime.UtcNow;
-        var expiresAtUtc = attempt.StartedAtUtc.AddMinutes(attempt.ExamVersion.DurationMinutes);
+        var expiresAtUtc = attempt.StartedAtUtc.AddMinutes(attempt.DurationMinutes);
         if (nowUtc > expiresAtUtc)
         {
             return new ExamSubmitResult(
@@ -395,10 +410,26 @@ public sealed class ExamService : IExamService
                 "The exam attempt time limit has expired.");
         }
 
+        if (request is null)
+        {
+            return new ExamSubmitResult(
+                ExamSubmitStatus.InvalidSubmission,
+                null,
+                "Submission payload is required.");
+        }
+
         var submittedAnswers = request.Answers ?? [];
         var seenQuestionIds = new HashSet<Guid>();
         foreach (var item in submittedAnswers)
         {
+            if (item is null)
+            {
+                return new ExamSubmitResult(
+                    ExamSubmitStatus.InvalidSubmission,
+                    null,
+                    "Answer items cannot be null.");
+            }
+
             if (item.QuestionId == Guid.Empty)
             {
                 return new ExamSubmitResult(
@@ -493,41 +524,66 @@ public sealed class ExamService : IExamService
             });
         }
 
-        attempt.SubmittedAtUtc = nowUtc;
-        attempt.Score = score;
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        _dbContext.ExamAnswers.AddRange(answerEntities);
+        var updatedRows = await _dbContext.ExamAttempts
+            .Where(item => item.Id == attempt.Id
+                && item.UserId == userId
+                && item.SubmittedAtUtc == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(item => item.SubmittedAtUtc, (DateTime?)nowUtc)
+                    .SetProperty(item => item.Score, (int?)score),
+                cancellationToken);
 
-        try
+        if (updatedRows == 0)
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.RollbackAsync(cancellationToken);
+            return new ExamSubmitResult(
+                ExamSubmitStatus.AlreadySubmitted,
+                null,
+                "This exam attempt has already been submitted.");
         }
-        catch (DbUpdateException)
-        {
-            var alreadySubmitted = await _dbContext.ExamAttempts
-                .AsNoTracking()
-                .AnyAsync(item => item.Id == attemptId && item.SubmittedAtUtc != null, cancellationToken);
 
-            if (alreadySubmitted)
+        if (answerEntities.Count > 0)
+        {
+            _dbContext.ExamAnswers.AddRange(answerEntities);
+
+            try
             {
-                return new ExamSubmitResult(
-                    ExamSubmitStatus.AlreadySubmitted,
-                    null,
-                    "This exam attempt has already been submitted.");
+                await _dbContext.SaveChangesAsync(cancellationToken);
             }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync(cancellationToken);
 
-            throw;
+                var alreadySubmitted = await _dbContext.ExamAttempts
+                    .AsNoTracking()
+                    .AnyAsync(item => item.Id == attemptId && item.SubmittedAtUtc != null, cancellationToken);
+
+                if (alreadySubmitted)
+                {
+                    return new ExamSubmitResult(
+                        ExamSubmitStatus.AlreadySubmitted,
+                        null,
+                        "This exam attempt has already been submitted.");
+                }
+
+                throw;
+            }
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         var answersByQuestionId = answerEntities.ToDictionary(answer => answer.ExamQuestionId);
         var resultDto = BuildResultResponse(
             attempt.Id,
             attempt.ExamId,
             attempt.ExamVersionId,
-            attempt.ExamVersion.VersionNumber,
-            attempt.ExamVersion.Title,
-            attempt.ExamVersion.Description,
-            attempt.ExamVersion.DurationMinutes,
+            attempt.VersionNumber,
+            attempt.Title,
+            attempt.Description,
+            attempt.DurationMinutes,
             attempt.StartedAtUtc,
             nowUtc,
             score,
