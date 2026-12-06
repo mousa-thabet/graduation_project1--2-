@@ -71,6 +71,13 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICommunityService, CommunityService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IExamService, ExamService>();
+builder.Services.AddScoped<IPostService, PostService>();
+builder.Services.AddScoped<ISocialService, SocialService>();
+builder.Services.AddScoped<IMembershipService, MembershipService>();
+builder.Services.AddScoped<IPollService, PollService>();
+builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IStudyRoomService, StudyRoomService>();
 builder.Services.AddSingleton<IEmailSender, UnavailableEmailSender>();
 builder.Services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher<PasswordResetCode>>();
 builder.Services

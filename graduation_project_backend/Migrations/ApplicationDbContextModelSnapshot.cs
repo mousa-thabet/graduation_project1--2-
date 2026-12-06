@@ -1461,6 +1461,14 @@ namespace graduation_project_backend.Migrations
                         .HasMaxLength(260)
                         .HasColumnType("nvarchar(260)");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
@@ -1469,13 +1477,26 @@ namespace graduation_project_backend.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StorageKey")
                         .IsUnique();
 
+                    b.HasIndex("OwnerUserId", "CreatedAtUtc")
+                        .HasFilter("[DeletedAtUtc] IS NULL");
+
+                    b.HasIndex("OwnerUserId", "Purpose", "CreatedAtUtc")
+                        .HasFilter("[DeletedAtUtc] IS NULL");
+
                     b.ToTable("MediaFiles", t =>
                         {
+                            t.HasCheckConstraint("CK_MediaFiles_BadgeProofPrivate", "[Purpose] <> 'BadgeProof' OR [Visibility] = 'Private'");
+
                             t.HasCheckConstraint("CK_MediaFiles_ContentType", "LEN(LTRIM(RTRIM([ContentType]))) > 0");
 
                             t.HasCheckConstraint("CK_MediaFiles_DeletedAtUtc", "[DeletedAtUtc] IS NULL OR [DeletedAtUtc] >= [CreatedAtUtc]");
@@ -1484,9 +1505,13 @@ namespace graduation_project_backend.Migrations
 
                             t.HasCheckConstraint("CK_MediaFiles_OriginalFileName", "LEN(LTRIM(RTRIM([OriginalFileName]))) > 0");
 
+                            t.HasCheckConstraint("CK_MediaFiles_Purpose", "[Purpose] IN ('General', 'Avatar', 'ProfileCover', 'PostAttachment', 'LiveThumbnail', 'BadgeProof', 'ExamQuestionImage', 'CourseLessonVideo', 'LibraryAsset')");
+
                             t.HasCheckConstraint("CK_MediaFiles_SizeBytes", "[SizeBytes] > 0");
 
                             t.HasCheckConstraint("CK_MediaFiles_StorageKey", "LEN(LTRIM(RTRIM([StorageKey]))) > 0");
+
+                            t.HasCheckConstraint("CK_MediaFiles_Visibility", "[Visibility] IN ('Private', 'Public')");
                         });
                 });
 
@@ -1528,6 +1553,96 @@ namespace graduation_project_backend.Migrations
                     b.HasIndex("UserId", "AddedAtUtc");
 
                     b.ToTable("UserLibraryItems");
+                });
+
+            modelBuilder.Entity("graduation_project_backend.Models.Notification.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("I18nKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid?>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid?>("StudyRoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId")
+                        .HasFilter("[ActorId] IS NOT NULL");
+
+                    b.HasIndex("CommentId")
+                        .HasFilter("[CommentId] IS NOT NULL");
+
+                    b.HasIndex("PostId")
+                        .HasFilter("[PostId] IS NOT NULL");
+
+                    b.HasIndex("StudyRoomId")
+                        .HasFilter("[StudyRoomId] IS NOT NULL");
+
+                    b.HasIndex("RecipientId", "CreatedAtUtc")
+                        .HasFilter("[ReadAtUtc] IS NULL");
+
+                    b.HasIndex("RecipientId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex("RecipientId", "ActorId", "Type", "CommentId")
+                        .IsUnique()
+                        .HasFilter("[ActorId] IS NOT NULL AND [CommentId] IS NOT NULL");
+
+                    b.HasIndex("RecipientId", "ActorId", "Type", "PostId")
+                        .IsUnique()
+                        .HasFilter("[ActorId] IS NOT NULL AND [PostId] IS NOT NULL AND [CommentId] IS NULL");
+
+                    b.ToTable("Notifications", t =>
+                        {
+                            t.HasCheckConstraint("CK_Notifications_ContextTarget", "([StudyRoomId] IS NULL OR ([PostId] IS NULL AND [CommentId] IS NULL)) AND ([CommentId] IS NULL OR [PostId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Notifications_NonEmptyTextFields", "([Title] IS NULL OR LEN(LTRIM(RTRIM([Title]))) > 0) AND ([I18nKey] IS NULL OR LEN(LTRIM(RTRIM([I18nKey]))) > 0) AND ([Link] IS NULL OR LEN(LTRIM(RTRIM([Link]))) > 0)");
+
+                            t.HasCheckConstraint("CK_Notifications_ReadAtUtc", "[ReadAtUtc] IS NULL OR [ReadAtUtc] >= [CreatedAtUtc]");
+
+                            t.HasCheckConstraint("CK_Notifications_Section", "[Section] IN ('Study', 'Social')");
+
+                            t.HasCheckConstraint("CK_Notifications_Type", "[Type] IN ('PostLike', 'PostComment', 'CommentReply', 'CommentLike', 'PollVote')");
+                        });
                 });
 
             modelBuilder.Entity("graduation_project_backend.Models.Profile.UserCommunityProfile", b =>
@@ -2793,6 +2908,16 @@ namespace graduation_project_backend.Migrations
                     b.Navigation("OwnerUser");
                 });
 
+            modelBuilder.Entity("graduation_project_backend.Models.Media.MediaFile", b =>
+                {
+                    b.HasOne("graduation_project_backend.Models.User.ApplicationUser", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("OwnerUser");
+                });
+
             modelBuilder.Entity("graduation_project_backend.Models.Media.SessionLibraryItem", b =>
                 {
                     b.HasOne("graduation_project_backend.Models.Media.LibraryItem", "LibraryItem")
@@ -2829,6 +2954,45 @@ namespace graduation_project_backend.Migrations
                     b.Navigation("LibraryItem");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("graduation_project_backend.Models.Notification.Notification", b =>
+                {
+                    b.HasOne("graduation_project_backend.Models.User.ApplicationUser", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("graduation_project_backend.Models.Content.Comment", "Comment")
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("graduation_project_backend.Models.Content.Post", "Post")
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("graduation_project_backend.Models.User.ApplicationUser", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("graduation_project_backend.Models.Study.StudyRoom", "StudyRoom")
+                        .WithMany()
+                        .HasForeignKey("StudyRoomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Comment");
+
+                    b.Navigation("Post");
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("StudyRoom");
                 });
 
             modelBuilder.Entity("graduation_project_backend.Models.Profile.UserCommunityProfile", b =>

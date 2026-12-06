@@ -10,6 +10,16 @@ public sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFile>
     {
         builder.HasKey(mediaFile => mediaFile.Id);
 
+        builder.Property(mediaFile => mediaFile.Visibility)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        builder.Property(mediaFile => mediaFile.Purpose)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
         builder.Property(mediaFile => mediaFile.StorageKey)
             .HasMaxLength(512)
             .IsRequired();
@@ -27,6 +37,17 @@ public sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFile>
 
         builder.HasIndex(mediaFile => mediaFile.StorageKey)
             .IsUnique();
+
+        builder.HasIndex(mediaFile => new { mediaFile.OwnerUserId, mediaFile.CreatedAtUtc })
+            .HasFilter("[DeletedAtUtc] IS NULL");
+
+        builder.HasIndex(mediaFile => new { mediaFile.OwnerUserId, mediaFile.Purpose, mediaFile.CreatedAtUtc })
+            .HasFilter("[DeletedAtUtc] IS NULL");
+
+        builder.HasOne(mediaFile => mediaFile.OwnerUser)
+            .WithMany()
+            .HasForeignKey(mediaFile => mediaFile.OwnerUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_MediaFiles_SizeBytes",
@@ -51,5 +72,17 @@ public sealed class MediaFileConfiguration : IEntityTypeConfiguration<MediaFile>
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_MediaFiles_DeletedAtUtc",
             "[DeletedAtUtc] IS NULL OR [DeletedAtUtc] >= [CreatedAtUtc]"));
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_MediaFiles_Visibility",
+            "[Visibility] IN ('Private', 'Public')"));
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_MediaFiles_Purpose",
+            "[Purpose] IN ('General', 'Avatar', 'ProfileCover', 'PostAttachment', 'LiveThumbnail', 'BadgeProof', 'ExamQuestionImage', 'CourseLessonVideo', 'LibraryAsset')"));
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_MediaFiles_BadgeProofPrivate",
+            "[Purpose] <> 'BadgeProof' OR [Visibility] = 'Private'"));
     }
 }

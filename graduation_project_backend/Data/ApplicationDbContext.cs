@@ -9,6 +9,7 @@ using graduation_project_backend.Models.Social;
 using graduation_project_backend.Models.Study;
 using graduation_project_backend.Models.User;
 using graduation_project_backend.Models.Media;
+using graduation_project_backend.Models.Notification;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,7 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser, Id
     public DbSet<StudyRoom> StudyRooms => Set<StudyRoom>();
     public DbSet<StudyRoomParticipant> StudyRoomParticipants => Set<StudyRoomParticipant>();
     public DbSet<StudyRoomMessage> StudyRoomMessages => Set<StudyRoomMessage>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
         : base(options)
