@@ -135,6 +135,15 @@
   font-size: 14px;
 }
 
+.auth-form__error {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
+  font-size: 14px;
+}
+
 .auth-card__link {
   color: var(--color-primary-light);
   font-size: 13px;

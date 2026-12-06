@@ -71,6 +71,7 @@ public sealed class PostsController : ControllerBase
             return BadRequest(new { message = "Invalid author ID." });
         }
 
+        Guid? currentUserId = ControllerHelpers.TryGetUserId(User, out var userId) ? userId : null;
         var result = await _postService.GetPostsAsync(
             page,
             pageSize,
@@ -81,6 +82,7 @@ public sealed class PostsController : ControllerBase
             parsedAuthorId,
             tag,
             search,
+            currentUserId,
             cancellationToken);
 
         return Ok(result);
@@ -100,7 +102,8 @@ public sealed class PostsController : ControllerBase
             return BadRequest(new { message = "Invalid post ID." });
         }
 
-        var post = await _postService.GetPostByIdAsync(parsedPostId, cancellationToken);
+        Guid? currentUserId = ControllerHelpers.TryGetUserId(User, out var userId) ? userId : null;
+        var post = await _postService.GetPostByIdAsync(parsedPostId, currentUserId, cancellationToken);
         return post is null
             ? NotFound(new { message = "Post not found." })
             : Ok(post);
@@ -140,6 +143,7 @@ public sealed class PostsController : ControllerBase
             return BadRequest(new { message = "Invalid post type." });
         }
 
+        Guid? currentUserId = ControllerHelpers.TryGetUserId(User, out var userId) ? userId : null;
         var result = await _postService.GetCommunityPostsAsync(
             parsedCommunityId,
             page,
@@ -147,6 +151,7 @@ public sealed class PostsController : ControllerBase
             parsedBranchId,
             parsedType,
             search,
+            currentUserId,
             cancellationToken);
 
         return result is null
@@ -188,6 +193,7 @@ public sealed class PostsController : ControllerBase
             return BadRequest(new { message = "Invalid post type." });
         }
 
+        Guid? currentUserId = ControllerHelpers.TryGetUserId(User, out var userId) ? userId : null;
         var result = await _postService.GetCommunityPostsAsync(
             parsedCommunityId,
             page,
@@ -195,6 +201,7 @@ public sealed class PostsController : ControllerBase
             parsedBranchId,
             parsedType,
             search,
+            currentUserId,
             cancellationToken);
 
         return result is null

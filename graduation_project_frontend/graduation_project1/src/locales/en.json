@@ -120,7 +120,13 @@
     "codeWrong": "That code isn't right. Try again.",
     "taskTitle": "Enter a task name.",
     "taskMinutes": "Enter a duration between 5 and 480 minutes.",
-    "roomTitle": "Enter a stream title."
+    "roomTitle": "Enter a stream title.",
+    "networkError": "Could not reach the server. Check your connection or make sure the server is running.",
+    "missingBaseUrl": "Server URL is not configured (VITE_API_BASE_URL).",
+    "rateLimited": "Too many attempts. Please wait a moment and try again.",
+    "invalidCredentials": "Invalid account or password.",
+    "emailServiceUnavailable": "Password reset email delivery is currently unavailable on the server.",
+    "authFailed": "Could not complete the request. Please try again."
   },
   "register": {
     "badge": "Join for free",

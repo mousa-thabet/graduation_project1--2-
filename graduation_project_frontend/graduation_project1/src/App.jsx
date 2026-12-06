@@ -57,7 +57,11 @@ import { useAuth } from "./hooks/useAuth.js";
 // أول صفحة بالموقع: ما في واجهة أولية.
 // مش مسجّل ← صفحة تسجيل الدخول  •  مسجّل ← الرئيسية (التواصل)
 function StartPage() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isChecking } = useAuth();
+
+  if (isChecking) {
+    return null;
+  }
 
   return <Navigate to={isLoggedIn ? "/community" : "/login"} replace />;
 }

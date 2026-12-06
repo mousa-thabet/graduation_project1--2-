@@ -6,8 +6,12 @@ import { useAuth } from "../../hooks/useAuth.js";
  * بنبعت الصفحة اللي كان رايح عليها (from)، فبعد الدخول بيرجع عليها مباشرة.
  */
 function RequireAuth() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isChecking } = useAuth();
   const location = useLocation();
+
+  if (isChecking) {
+    return null;
+  }
 
   if (!isLoggedIn) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;

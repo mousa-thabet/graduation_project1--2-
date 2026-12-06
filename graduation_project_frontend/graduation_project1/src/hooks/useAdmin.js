@@ -6,12 +6,9 @@ import { REPORTS_KEY, loadReports } from "./useReports.js";
 import { REMOVED_KEY, contentKey, loadRemoved } from "./useRemovedContent.js";
 import { APPEALS_KEY, BLOCKS_KEY, blockEntry, loadAppeals, loadBlocks } from "./useModeration.js";
 import { useStorageSync } from "./useSharedStorage.js";
+import { useAuth } from "./useAuth.js";
 
-// ----- دخول الأدمن -----
-// الآن: حساب تجريبي، والجلسة بتنتهي لما تسكّر المتصفح (sessionStorage)
-// لاحقًا: تسجيل دخول حقيقي بالسيرفر، والصلاحية (role = admin) بتنفحص هناك مش بالمتصفح
-const SESSION_KEY = "areatk-admin-session";
-export const DEMO_ADMIN = { account: "admin", password: "Areatk@2026" };
+// صلاحية الإدارة تُشتق مباشرة من أدوار المستخدم المعتمدة من الخادم (roles)
 
 // أسباب الرفض اللي بيختار منها الأدمن
 export const BADGE_REJECT_REASONS = ["notEnough", "proofUnclear"];
@@ -24,27 +21,13 @@ export function filterByStatus(items, status) {
 }
 
 export function useAdminSession() {
-  const [isAdmin, setIsAdmin] = useState(() => sessionStorage.getItem(SESSION_KEY) === "yes");
+  const auth = useAuth();
 
-  // يرجع true إذا البيانات صحيحة
-  // دخول بحساب طالب بينهي وضع الإدارة (لو الأدمن ما طلع من اللوحة قبل)
-  function login(account, password) {
-    const isValid = account.trim().toLowerCase() === DEMO_ADMIN.account && password === DEMO_ADMIN.password;
-    if (isValid) {
-      sessionStorage.setItem(SESSION_KEY, "yes");
-    } else {
-      sessionStorage.removeItem(SESSION_KEY);
-    }
-    setIsAdmin(isValid);
-    return isValid;
-  }
-
-  function logout() {
-    sessionStorage.removeItem(SESSION_KEY);
-    setIsAdmin(false);
-  }
-
-  return { isAdmin, login, logout };
+  return {
+    isAdmin: auth.isAdmin,
+    isChecking: auth.isChecking,
+    logout: auth.logout,
+  };
 }
 
 /**

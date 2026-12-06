@@ -78,6 +78,9 @@ builder.Services.AddScoped<IPollService, PollService>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IStudyRoomService, StudyRoomService>();
+builder.Services.AddScoped<IUserProfileService, UserProfileService>();
+builder.Services.AddScoped<IFollowService, FollowService>();
+builder.Services.AddScoped<ISearchService, SearchService>();
 builder.Services.AddSingleton<IEmailSender, UnavailableEmailSender>();
 builder.Services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher<PasswordResetCode>>();
 builder.Services
@@ -170,6 +173,27 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 
+var corsAllowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.Trim().TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray() ?? [];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendCors", policy =>
+    {
+        if (corsAllowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(corsAllowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
+    });
+});
+
 // Controllers and JSON
 builder.Services
     .AddControllers()
@@ -198,6 +222,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+if (corsAllowedOrigins.Length > 0)
+{
+    app.UseCors("FrontendCors");
+}
 
 app.UseRateLimiter();
 app.UseAuthentication();

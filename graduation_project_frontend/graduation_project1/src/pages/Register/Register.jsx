@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import FormField from "../../components/FormField/FormField.jsx";
 import PasswordStrength from "../../components/PasswordStrength/PasswordStrength.jsx";
 import Checkbox from "../../components/Checkbox/Checkbox.jsx";
+import { extractAuthErrors, translateAuthMessage } from "../../api/authErrors.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import {
   validateConfirmPassword,
@@ -31,6 +32,7 @@ function Register() {
 
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
   const [status, setStatus] = useState("idle"); // idle | loading
 
   const fieldRefs = {
@@ -47,6 +49,7 @@ function Register() {
 
     setValues((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
     setErrors((current) => ({ ...current, [name]: "" }));
+    setFormError("");
   }
 
   function validate() {
@@ -59,8 +62,9 @@ function Register() {
     };
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setFormError("");
 
     const nextErrors = validate();
     setErrors(nextErrors);
@@ -75,17 +79,26 @@ function Register() {
 
     setStatus("loading");
 
-    // مؤقتًا: محاكاة طلب الخادم إلى أن يجهز الباك إند
-    // الحساب الجديد بيدخل مباشرة، وأول صفحة: "شو بيهمك؟" بالتواصل
-    setTimeout(() => {
-      auth.login(values.username);
+    try {
+      await auth.register({
+        username: values.username.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        confirmPassword: values.confirmPassword,
+        terms: values.terms,
+      });
       navigate("/community/welcome", { replace: true });
-    }, 1200);
+    } catch (err) {
+      const { formError: nextFormError, fieldErrors } = extractAuthErrors(err);
+      setErrors((current) => ({ ...current, ...fieldErrors }));
+      setFormError(nextFormError);
+      setStatus("idle");
+    }
   }
 
-  // ترجمة مفتاح الخطأ إن وُجد
+  // ترجمة مفتاح الخطأ إن وُجد، أو عرض رسالة الخادم مباشرة
   function errorText(name) {
-    return errors[name] && t(errors[name]);
+    return translateAuthMessage(t, errors[name]);
   }
 
   const isLoading = status === "loading";
@@ -164,6 +177,12 @@ function Register() {
             {t("footer.privacy")}
           </Link>
         </Checkbox>
+
+        {formError && (
+          <p className="auth-form__error" role="alert">
+            {translateAuthMessage(t, formError)}
+          </p>
+        )}
 
         <button type="submit" className="btn btn--primary auth-form__submit" disabled={isLoading}>
           {isLoading ? t("register.loading") : t("register.submit")}

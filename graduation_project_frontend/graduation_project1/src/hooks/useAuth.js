@@ -1,67 +1,224 @@
-import { startTransition, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { getCurrentUser, loginRequest, registerRequest } from "../api/auth.js";
+import { ApiError, setUnauthorizedHandler } from "../api/client.js";
 
-// ----- تسجيل الدخول -----
-// الحساب بينحفظ بـ localStorage، فبيضل مسجّل حتى لو سكّر المتصفح ورجع (مثل المواقع الكبيرة)
-// لاحقًا: السيرفر بيرجّع token، وبنحفظه بدل اسم الحساب
 export const AUTH_KEY = "areatk-auth";
-// حدث خاص بنفس التبويب (حدث storage بيوصل للتبويبات الثانية بس)
-const AUTH_EVENT = "areatk-auth-change";
-// جلسة الأدمن (نفس المفتاح اللي بـ useAdmin.js): تسجيل الخروج بيمسحها كمان
 const ADMIN_SESSION_KEY = "areatk-admin-session";
+const MAX_TIMEOUT_MS = 2147483647;
 
-function readUser() {
+function isSessionExpired(session) {
+  if (!session || !session.token || !session.user) return true;
+  if (typeof session.expiresAt !== "number" || Number.isNaN(session.expiresAt)) return true;
+  return session.expiresAt <= Date.now();
+}
+
+export function readStoredSession() {
+  if (typeof window === "undefined") return null;
   try {
-    return JSON.parse(localStorage.getItem(AUTH_KEY));
+    const raw = localStorage.getItem(AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (isSessionExpired(parsed)) {
+      localStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
-    // بيانات تالفة: كأنه مش مسجّل
+    localStorage.removeItem(AUTH_KEY);
     return null;
   }
 }
 
-function notify() {
-  window.dispatchEvent(new Event(AUTH_EVENT));
+function buildSession(authResponse) {
+  return {
+    token: authResponse.token,
+    expiresAt: authResponse.expiresAt,
+    user: authResponse.user,
+    loggedInAt: Date.now(),
+  };
 }
 
-/**
- * حالة تسجيل الدخول بكل الموقع.
- * user: { account, loggedInAt } أو null  •  login(account)  •  logout(): بيطلع وبيرجع على الرئيسية
- * أي دخول أو خروج (بهاد التبويب أو بغيره) بيوصل لكل الصفحات اللي بتستخدم useAuth.
- */
+function hasAdminRole(user) {
+  return Boolean(
+    Array.isArray(user?.roles) &&
+      user.roles.some((role) => String(role).toLowerCase() === "admin"),
+  );
+}
+
+const listeners = new Set();
+let expiryTimerId = null;
+let verifyPromise = null;
+
+function initialState() {
+  const session = readStoredSession();
+  return {
+    session,
+    isChecking: Boolean(session?.token),
+  };
+}
+
+let storeState = initialState();
+
+function notifyListeners() {
+  for (const listener of listeners) {
+    listener(storeState);
+  }
+}
+
+function clearExpiryTimer() {
+  if (expiryTimerId !== null) {
+    clearTimeout(expiryTimerId);
+    expiryTimerId = null;
+  }
+}
+
+function scheduleExpiryTimer(session) {
+  clearExpiryTimer();
+  if (!session?.expiresAt) return;
+  const remaining = session.expiresAt - Date.now();
+  if (remaining <= 0) {
+    clearAuthSession();
+    return;
+  }
+  const delay = Math.min(remaining, MAX_TIMEOUT_MS);
+  expiryTimerId = setTimeout(() => {
+    if (isSessionExpired(storeState.session)) {
+      clearAuthSession();
+    } else {
+      scheduleExpiryTimer(storeState.session);
+    }
+  }, delay);
+}
+
+export function clearAuthSession() {
+  clearExpiryTimer();
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  }
+  storeState = { session: null, isChecking: false };
+  notifyListeners();
+}
+
+export function saveAuthSession(authResponse) {
+  const session = buildSession(authResponse);
+  if (typeof window !== "undefined") {
+    localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  }
+  storeState = { session, isChecking: false };
+  scheduleExpiryTimer(session);
+  notifyListeners();
+  return session;
+}
+
+function ensureInitialVerification() {
+  if (typeof window === "undefined") return;
+  if (!storeState.isChecking || !storeState.session?.token || verifyPromise) return;
+
+  const tokenToCheck = storeState.session.token;
+  verifyPromise = getCurrentUser(tokenToCheck, { skipUnauthorizedHandler: true })
+    .then((freshUser) => {
+      if (storeState.session?.token !== tokenToCheck) return;
+      if (isSessionExpired(storeState.session)) {
+        clearAuthSession();
+        return;
+      }
+      const updated = {
+        ...storeState.session,
+        user: freshUser,
+      };
+      localStorage.setItem(AUTH_KEY, JSON.stringify(updated));
+      storeState = { session: updated, isChecking: false };
+      scheduleExpiryTimer(updated);
+      notifyListeners();
+    })
+    .catch((err) => {
+      if (storeState.session?.token !== tokenToCheck) return;
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        clearAuthSession();
+        return;
+      }
+      if (isSessionExpired(storeState.session)) {
+        clearAuthSession();
+        return;
+      }
+      storeState = { ...storeState, isChecking: false };
+      notifyListeners();
+    })
+    .finally(() => {
+      verifyPromise = null;
+    });
+}
+
+setUnauthorizedHandler(() => {
+  clearAuthSession();
+});
+
+if (typeof window !== "undefined") {
+  if (storeState.session) {
+    scheduleExpiryTimer(storeState.session);
+    ensureInitialVerification();
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== AUTH_KEY) return;
+    const nextSession = readStoredSession();
+    storeState = { session: nextSession, isChecking: false };
+    if (nextSession) {
+      scheduleExpiryTimer(nextSession);
+    } else {
+      clearExpiryTimer();
+    }
+    notifyListeners();
+  });
+}
+
 export function useAuth() {
-  const navigate = useNavigate();
-  const [user, setUser] = useState(readUser);
+  const [state, setState] = useState(storeState);
 
   useEffect(() => {
-    function handleChange() {
-      setUser(readUser());
-    }
-
-    window.addEventListener("storage", handleChange);
-    window.addEventListener(AUTH_EVENT, handleChange);
-
+    listeners.add(setState);
+    setState(storeState);
+    ensureInitialVerification();
     return () => {
-      window.removeEventListener("storage", handleChange);
-      window.removeEventListener(AUTH_EVENT, handleChange);
+      listeners.delete(setState);
     };
   }, []);
 
-  function login(account) {
-    localStorage.setItem(AUTH_KEY, JSON.stringify({ account: account.trim(), loggedInAt: Date.now() }));
-    notify();
+  async function login({ account, password }) {
+    const authResponse = await loginRequest({ account, password });
+    return saveAuthSession(authResponse);
   }
 
-  // تسجيل الخروج: الحساب وجلسة الأدمن مع بعض، وبعدين الرئيسية.
-  // startTransition: الخروج والانتقال بيصيروا برسمة وحدة،
-  // وإلا الحماية (RequireAuth) بتلحق تشوف "مش مسجّل" وهو لسا بالقسم فبتوديه على صفحة الدخول
-  function logout() {
-    startTransition(() => {
-      localStorage.removeItem(AUTH_KEY);
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      notify();
-      navigate("/");
+  async function register({ username, email, password, confirmPassword, terms }) {
+    const authResponse = await registerRequest({
+      username,
+      email,
+      password,
+      confirmPassword,
+      terms,
     });
+    return saveAuthSession(authResponse);
   }
 
-  return { user, isLoggedIn: user !== null, login, logout };
+  function logout() {
+    clearAuthSession();
+  }
+
+  const session = state.session && !isSessionExpired(state.session) ? state.session : null;
+
+  return {
+    isLoggedIn: Boolean(session?.token && session?.user),
+    isChecking: state.isChecking,
+    token: session?.token ?? null,
+    expiresAt: session?.expiresAt ?? null,
+    user: session?.user ?? null,
+    account: session?.user?.username ?? "",
+    isAdmin: hasAdminRole(session?.user),
+    login,
+    register,
+    logout,
+  };
 }

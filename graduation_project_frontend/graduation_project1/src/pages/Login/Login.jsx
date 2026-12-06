@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import FormField from "../../components/FormField/FormField.jsx";
-import { useAdminSession } from "../../hooks/useAdmin.js";
+import { extractAuthErrors, translateAuthMessage } from "../../api/authErrors.js";
 import { useAuth } from "../../hooks/useAuth.js";
 import { validateAccount, validateRequired } from "../../utils/validation.js";
 
@@ -11,16 +11,13 @@ const INITIAL_VALUES = { account: "", password: "" };
 const DEFAULT_PAGE = "/community";
 
 /**
- * تسجيل الدخول: نفس الصفحة للطالب وللأدمن (مثل المواقع الكبيرة).
- * الفرق بالصلاحية: حساب الأدمن بيدخل على لوحة الإدارة، والحساب العادي بيرجع على الصفحة اللي كان رايح عليها.
- * الدخول بينحفظ (useAuth)، فما بيحتاج يسجّل كل مرة.
- * الآن: أي حساب بيدخل، وحساب الأدمن تجريبي. لاحقًا: السيرفر بيتحقق وبيرجّع role مع الحساب.
+ * تسجيل الدخول: نفس الصفحة للطالب وللأدمن.
+ * الخادم يتحقق من الحساب ويرجع JWT وroles.
  */
 function Login() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const adminSession = useAdminSession();
   const auth = useAuth();
 
   // الصفحة اللي كان رايح عليها قبل ما يطلب منه تسجيل الدخول (من RequireAuth)
@@ -28,6 +25,7 @@ function Login() {
 
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
   const [status, setStatus] = useState("idle"); // idle | loading
 
   const accountRef = useRef(null);
@@ -39,10 +37,12 @@ function Login() {
 
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: "" }));
+    setFormError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setFormError("");
 
     const nextErrors = {
       account: validateAccount(values.account),
@@ -64,18 +64,28 @@ function Login() {
 
     setStatus("loading");
 
-    // مؤقتًا: محاكاة طلب الخادم إلى أن يجهز الباك إند
-    setTimeout(() => {
-      auth.login(values.account);
+    try {
+      const session = await auth.login({
+        account: values.account.trim(),
+        password: values.password,
+      });
 
-      // صلاحية أدمن: على لوحة الإدارة مباشرة
-      if (adminSession.login(values.account, values.password)) {
+      const isAdmin = session?.user?.roles?.some(
+        (role) => String(role).toLowerCase() === "admin",
+      );
+
+      if (isAdmin) {
         navigate("/admin", { replace: true });
         return;
       }
 
       navigate(from ?? DEFAULT_PAGE, { replace: true });
-    }, 1200);
+    } catch (err) {
+      const { formError: nextFormError, fieldErrors } = extractAuthErrors(err, { isLogin: true });
+      setErrors((current) => ({ ...current, ...fieldErrors }));
+      setFormError(nextFormError);
+      setStatus("idle");
+    }
   }
 
   const isLoading = status === "loading";
@@ -102,7 +112,7 @@ function Login() {
           label={t("login.account")}
           autoComplete="username"
           value={values.account}
-          error={errors.account && t(errors.account)}
+          error={translateAuthMessage(t, errors.account)}
           onChange={handleChange}
         />
 
@@ -114,7 +124,7 @@ function Login() {
           label={t("login.password")}
           autoComplete="current-password"
           value={values.password}
-          error={errors.password && t(errors.password)}
+          error={translateAuthMessage(t, errors.password)}
           onChange={handleChange}
           action={
             <Link to="/forgot-password" className="auth-card__link">
@@ -122,6 +132,12 @@ function Login() {
             </Link>
           }
         />
+
+        {formError && (
+          <p className="auth-form__error" role="alert">
+            {translateAuthMessage(t, formError)}
+          </p>
+        )}
 
         <button type="submit" className="btn btn--primary auth-form__submit" disabled={isLoading}>
           {isLoading ? t("login.loading") : t("login.submit")}

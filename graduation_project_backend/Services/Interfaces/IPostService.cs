@@ -15,6 +15,16 @@ public interface IPostService
         Guid? authorId = null,
         string? tag = null,
         string? search = null,
+        Guid? currentUserId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<PagedResponse<PostResponse>> GetPersonalizedFeedAsync(
+        Guid currentUserId,
+        int page,
+        int pageSize,
+        PostSection? section = null,
+        PostType? type = null,
+        bool includeOwn = true,
         CancellationToken cancellationToken = default);
 
     Task<PagedResponse<PostResponse>?> GetCommunityPostsAsync(
@@ -24,10 +34,12 @@ public interface IPostService
         Guid? branchId = null,
         PostType? type = null,
         string? search = null,
+        Guid? currentUserId = null,
         CancellationToken cancellationToken = default);
 
     Task<PostResponse?> GetPostByIdAsync(
         Guid postId,
+        Guid? currentUserId = null,
         CancellationToken cancellationToken = default);
 
     Task<PostMutationResult> CreatePostAsync(

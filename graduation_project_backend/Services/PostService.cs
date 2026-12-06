@@ -100,13 +100,14 @@ public sealed class PostService : IPostService
         Guid? authorId = null,
         string? tag = null,
         string? search = null,
+        Guid? currentUserId = null,
         CancellationToken cancellationToken = default)
     {
         var (normalizedPage, normalizedPageSize) = NormalizePagination(page, pageSize);
 
-        IQueryable<Post> query = _dbContext.Posts
-            .AsNoTracking()
-            .Where(VisiblePostFilter);
+        IQueryable<Post> query = ApplyVisiblePostAccessFilter(
+            _dbContext.Posts.AsNoTracking(),
+            currentUserId);
 
         if (section.HasValue)
         {
@@ -160,6 +161,74 @@ public sealed class PostService : IPostService
         return CreatePagedResponse(items, normalizedPage, normalizedPageSize, totalCount);
     }
 
+    public async Task<PagedResponse<PostResponse>> GetPersonalizedFeedAsync(
+        Guid currentUserId,
+        int page,
+        int pageSize,
+        PostSection? section = null,
+        PostType? type = null,
+        bool includeOwn = true,
+        CancellationToken cancellationToken = default)
+    {
+        var (normalizedPage, normalizedPageSize) = NormalizePagination(page, pageSize);
+
+        IQueryable<Post> query = _dbContext.Posts
+            .AsNoTracking()
+            .Where(VisiblePostFilter)
+            .Where(post => post.Author.IsActive
+                && !post.Author.IsDeleted
+                && !_dbContext.Blocks.Any(block =>
+                    block.RemovedAtUtc == null
+                    && ((block.BlockerId == currentUserId && block.BlockedUserId == post.AuthorId)
+                        || (block.BlockerId == post.AuthorId && block.BlockedUserId == currentUserId)))
+                && ((includeOwn && post.AuthorId == currentUserId)
+                    || _dbContext.Follows.Any(follow =>
+                        follow.FollowerId == currentUserId
+                        && follow.FollowedUserId == post.AuthorId
+                        && follow.UnfollowedAtUtc == null))
+                && (post.Section == PostSection.Study
+                    || post.AuthorId == currentUserId
+                    || (!post.Community!.IsGeneral
+                        && _dbContext.CommunityMemberships.Any(membership =>
+                            membership.UserId == currentUserId
+                            && membership.LeftAtUtc == null
+                            && membership.Community.IsGeneral
+                            && membership.Community.IsActive))
+                    || (_dbContext.CommunityMemberships.Any(membership =>
+                            membership.UserId == currentUserId
+                            && membership.CommunityId == post.CommunityId!.Value
+                            && membership.LeftAtUtc == null)
+                        && (!post.BranchId.HasValue
+                            || _dbContext.BranchMemberships.Any(branchMembership =>
+                                branchMembership.UserId == currentUserId
+                                && branchMembership.BranchId == post.BranchId.Value
+                                && branchMembership.LeftAtUtc == null)))));
+
+        if (section.HasValue)
+        {
+            query = query.Where(post => post.Section == section.Value);
+        }
+
+        if (type.HasValue)
+        {
+            query = query.Where(post => post.Type == type.Value);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = totalCount == 0
+            ? []
+            : await query
+                .OrderByDescending(post => post.CreatedAtUtc)
+                .ThenByDescending(post => post.Id)
+                .Skip((normalizedPage - 1) * normalizedPageSize)
+                .Take(normalizedPageSize)
+                .Select(PostSelector)
+                .ToListAsync(cancellationToken);
+
+        return CreatePagedResponse(items, normalizedPage, normalizedPageSize, totalCount);
+    }
+
     public async Task<PagedResponse<PostResponse>?> GetCommunityPostsAsync(
         Guid communityId,
         int page,
@@ -167,6 +236,7 @@ public sealed class PostService : IPostService
         Guid? branchId = null,
         PostType? type = null,
         string? search = null,
+        Guid? currentUserId = null,
         CancellationToken cancellationToken = default)
     {
         if (branchId.HasValue)
@@ -209,16 +279,16 @@ public sealed class PostService : IPostService
             authorId: null,
             tag: null,
             search: search,
-            cancellationToken);
+            currentUserId: currentUserId,
+            cancellationToken: cancellationToken);
     }
 
     public async Task<PostResponse?> GetPostByIdAsync(
         Guid postId,
+        Guid? currentUserId = null,
         CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Posts
-            .AsNoTracking()
-            .Where(VisiblePostFilter)
+        return await ApplyVisiblePostAccessFilter(_dbContext.Posts.AsNoTracking(), currentUserId)
             .Where(post => post.Id == postId)
             .Select(PostSelector)
             .FirstOrDefaultAsync(cancellationToken);
@@ -355,7 +425,7 @@ public sealed class PostService : IPostService
         _dbContext.Posts.Add(post);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var created = await GetPostByIdAsync(post.Id, cancellationToken);
+        var created = await GetPostByIdAsync(post.Id, userId, cancellationToken);
         return new PostMutationResult(PostMutationStatus.Succeeded, created);
     }
 
@@ -456,7 +526,7 @@ public sealed class PostService : IPostService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var updated = await GetPostByIdAsync(post.Id, cancellationToken);
+        var updated = await GetPostByIdAsync(post.Id, userId, cancellationToken);
         return new PostMutationResult(PostMutationStatus.Succeeded, updated);
     }
 
@@ -711,6 +781,26 @@ public sealed class PostService : IPostService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return ContentDeleteStatus.Succeeded;
+    }
+
+    private IQueryable<Post> ApplyVisiblePostAccessFilter(
+        IQueryable<Post> query,
+        Guid? currentUserId)
+    {
+        query = query.Where(VisiblePostFilter);
+
+        if (!currentUserId.HasValue)
+        {
+            return query;
+        }
+
+        var viewerId = currentUserId.Value;
+        return query.Where(post =>
+            post.AuthorId == viewerId
+            || !_dbContext.Blocks.Any(block =>
+                block.RemovedAtUtc == null
+                && ((block.BlockerId == viewerId && block.BlockedUserId == post.AuthorId)
+                    || (block.BlockerId == post.AuthorId && block.BlockedUserId == viewerId))));
     }
 
     private static (int Page, int PageSize) NormalizePagination(int page, int pageSize)

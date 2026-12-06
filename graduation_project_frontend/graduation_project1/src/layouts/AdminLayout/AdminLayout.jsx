@@ -101,8 +101,12 @@ function AdminLayout() {
     ).length,
   };
 
-  if (!session.isAdmin) {
-    return <Navigate to="/login" replace />;
+  if (auth.isChecking) {
+    return null;
+  }
+
+  if (!auth.isLoggedIn || !session.isAdmin) {
+    return <Navigate to={auth.isLoggedIn ? "/community" : "/login"} replace />;
   }
 
   return (

@@ -9,7 +9,8 @@ const FALLBACK = "student";
 // اسم الحساب كما كتبه: اسم مستخدم، أو إيميل فبناخد اللي قبل @
 function readAccountName() {
   try {
-    const account = JSON.parse(localStorage.getItem(AUTH_KEY))?.account ?? "";
+    const stored = JSON.parse(localStorage.getItem(AUTH_KEY));
+    const account = stored?.user?.username ?? stored?.account ?? "";
     return String(account).trim().split("@")[0];
   } catch {
     // بيانات تالفة: كأنه ما في حساب

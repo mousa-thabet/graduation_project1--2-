@@ -6,6 +6,8 @@ import PasswordStrength from "../../components/PasswordStrength/PasswordStrength
 import CodeInput from "../../components/CodeInput/CodeInput.jsx";
 import AuthIcon from "../../components/AuthIcon/AuthIcon.jsx";
 import BackLink from "../../components/BackLink/BackLink.jsx";
+import { forgotPasswordRequest, resetPasswordRequest } from "../../api/auth.js";
+import { extractAuthErrors, translateAuthMessage } from "../../api/authErrors.js";
 import { useCountdown } from "../../hooks/useCountdown.js";
 import {
   validateAccount,
@@ -20,12 +22,6 @@ const CODE_LENGTH = 6;
 
 // مدة الانتظار قبل السماح بإعادة إرسال الرمز (بالثواني)
 const RESEND_DELAY = 60;
-
-// مدة محاكاة طلب الخادم
-const FAKE_REQUEST_TIME = 1000;
-
-// مؤقتًا: الرمز الصحيح للتجربة، لاحقًا يتحقق منه الباك إند
-const DEMO_CODE = "123456";
 
 // الخطوات بالترتيب (done ليست من الخطوات المرقّمة)
 const STEPS = ["request", "code", "password"];
@@ -50,6 +46,7 @@ function ForgotPassword() {
   // الخطوة 3: كلمة المرور الجديدة
   const [passwords, setPasswords] = useState({ password: "", confirmPassword: "" });
   const [passwordErrors, setPasswordErrors] = useState({});
+  const [formError, setFormError] = useState("");
 
   const countdown = useCountdown();
 
@@ -58,24 +55,16 @@ function ForgotPassword() {
   const passwordRef = useRef(null);
   const confirmRef = useRef(null);
 
-  // مؤقتًا: محاكاة طلب الخادم إلى أن يجهز الباك إند
-  function fakeRequest(onDone) {
-    setIsLoading(true);
-
-    setTimeout(() => {
-      setIsLoading(false);
-      onDone();
-    }, FAKE_REQUEST_TIME);
-  }
-
   /* ===== الخطوة 1: إرسال الرمز ===== */
   function handleAccountChange(event) {
     setAccount(event.target.value);
     setAccountError("");
+    setFormError("");
   }
 
-  function handleRequestSubmit(event) {
+  async function handleRequestSubmit(event) {
     event.preventDefault();
+    setFormError("");
 
     const error = validateAccount(account);
     setAccountError(error);
@@ -85,22 +74,36 @@ function ForgotPassword() {
       return;
     }
 
-    fakeRequest(() => {
+    setIsLoading(true);
+    try {
+      await forgotPasswordRequest({ account: account.trim() });
       countdown.start(RESEND_DELAY);
       setCode(EMPTY_CODE);
       setCodeError("");
       setIsResent(false);
       setStep("code");
-    });
+    } catch (err) {
+      const { formError: nextFormError, fieldErrors } = extractAuthErrors(err, {
+        isForgotPassword: true,
+      });
+      if (fieldErrors.account) {
+        setAccountError(fieldErrors.account);
+      }
+      setFormError(nextFormError);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   /* ===== الخطوة 2: التحقق من الرمز ===== */
   function handleCodeChange(nextCode) {
     setCode(nextCode);
     setCodeError("");
+    setFormError("");
   }
 
   function verifyCode(enteredCode) {
+    setFormError("");
     const error = validateCode(enteredCode, CODE_LENGTH);
     setCodeError(error);
 
@@ -109,16 +112,7 @@ function ForgotPassword() {
       return;
     }
 
-    fakeRequest(() => {
-      if (enteredCode !== DEMO_CODE) {
-        setCodeError("errors.codeWrong");
-        setCode(EMPTY_CODE);
-        setTimeout(() => codeRef.current?.focus());
-        return;
-      }
-
-      setStep("password");
-    });
+    setStep("password");
   }
 
   function handleCodeSubmit(event) {
@@ -126,17 +120,26 @@ function ForgotPassword() {
     verifyCode(code.join(""));
   }
 
-  function handleResend() {
-    fakeRequest(() => {
+  async function handleResend() {
+    setFormError("");
+    setIsLoading(true);
+    try {
+      await forgotPasswordRequest({ account: account.trim() });
       countdown.start(RESEND_DELAY);
       setCode(EMPTY_CODE);
       setCodeError("");
       setIsResent(true);
       codeRef.current?.focus();
-    });
+    } catch (err) {
+      const { formError: nextFormError } = extractAuthErrors(err, { isForgotPassword: true });
+      setFormError(nextFormError);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function handleChangeAccount() {
+    setFormError("");
     setStep("request");
   }
 
@@ -146,10 +149,12 @@ function ForgotPassword() {
 
     setPasswords((current) => ({ ...current, [name]: value }));
     setPasswordErrors((current) => ({ ...current, [name]: "" }));
+    setFormError("");
   }
 
-  function handlePasswordSubmit(event) {
+  async function handlePasswordSubmit(event) {
     event.preventDefault();
+    setFormError("");
 
     const nextErrors = {
       password: validatePassword(passwords.password),
@@ -168,8 +173,30 @@ function ForgotPassword() {
       return;
     }
 
-    // لاحقًا نرسل الحساب والرمز وكلمة المرور الجديدة إلى الباك إند
-    fakeRequest(() => setStep("done"));
+    setIsLoading(true);
+    try {
+      await resetPasswordRequest({
+        account: account.trim(),
+        code: code.join(""),
+        newPassword: passwords.password,
+        confirmPassword: passwords.confirmPassword,
+      });
+      setStep("done");
+    } catch (err) {
+      const { formError: nextFormError, fieldErrors } = extractAuthErrors(err);
+      setPasswordErrors((current) => ({
+        ...current,
+        password: fieldErrors.newPassword || fieldErrors.password || "",
+        confirmPassword: fieldErrors.confirmPassword || "",
+      }));
+      if (fieldErrors.code) {
+        setCodeError(fieldErrors.code);
+        setStep("code");
+      }
+      setFormError(nextFormError);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   /* ===== الخطوة الأخيرة: تم التغيير ===== */
@@ -223,9 +250,15 @@ function ForgotPassword() {
               label={t("login.account")}
               autoComplete="username"
               value={account}
-              error={accountError && t(accountError)}
+              error={translateAuthMessage(t, accountError)}
               onChange={handleAccountChange}
             />
+
+            {formError && (
+              <p className="auth-form__error" role="alert">
+                {translateAuthMessage(t, formError)}
+              </p>
+            )}
 
             <button type="submit" className="btn btn--primary auth-form__submit" disabled={isLoading}>
               {isLoading ? t("forgot.sending") : t("forgot.sendCode")}
@@ -258,10 +291,16 @@ function ForgotPassword() {
 
               {codeError && (
                 <p className="code-input__error" role="alert">
-                  {t(codeError)}
+                  {translateAuthMessage(t, codeError)}
                 </p>
               )}
             </div>
+
+            {formError && (
+              <p className="auth-form__error" role="alert">
+                {translateAuthMessage(t, formError)}
+              </p>
+            )}
 
             <button type="submit" className="btn btn--primary auth-form__submit" disabled={isLoading}>
               {isLoading ? t("forgot.verifying") : t("forgot.verify")}
@@ -311,7 +350,7 @@ function ForgotPassword() {
                 label={t("forgot.newPassword")}
                 autoComplete="new-password"
                 value={passwords.password}
-                error={passwordErrors.password && t(passwordErrors.password)}
+                error={translateAuthMessage(t, passwordErrors.password)}
                 onChange={handlePasswordChange}
               />
               <PasswordStrength password={passwords.password} />
@@ -325,9 +364,15 @@ function ForgotPassword() {
               label={t("register.confirmPassword")}
               autoComplete="new-password"
               value={passwords.confirmPassword}
-              error={passwordErrors.confirmPassword && t(passwordErrors.confirmPassword)}
+              error={translateAuthMessage(t, passwordErrors.confirmPassword)}
               onChange={handlePasswordChange}
             />
+
+            {formError && (
+              <p className="auth-form__error" role="alert">
+                {translateAuthMessage(t, formError)}
+              </p>
+            )}
 
             <button type="submit" className="btn btn--primary auth-form__submit" disabled={isLoading}>
               {isLoading ? t("forgot.saving") : t("forgot.save")}

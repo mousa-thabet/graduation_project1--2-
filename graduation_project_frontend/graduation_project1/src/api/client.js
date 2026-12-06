@@ -1,0 +1,170 @@
+const DEFAULT_API_TIMEOUT_MS = 15000;
+
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === "function" ? handler : null;
+}
+
+export function getApiBaseUrl() {
+  const raw = import.meta?.env?.VITE_API_BASE_URL ?? "";
+  return String(raw).trim().replace(/\/+$/, "");
+}
+
+export class ApiError extends Error {
+  constructor({ status = 0, code = "unknown", message = "", fieldErrors = {}, errors = [], data = null } = {}) {
+    super(message || code);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.fieldErrors = fieldErrors;
+    this.errors = errors;
+    this.data = data;
+  }
+}
+
+function toCamelKey(key) {
+  if (!key) return "";
+  return key.charAt(0).toLowerCase() + key.slice(1);
+}
+
+function normalizeErrorPayload(status, data, fallbackText) {
+  let code = "requestFailed";
+  if (status === 401) code = "unauthorized";
+  else if (status === 403) code = "forbidden";
+  else if (status === 429) code = "rateLimited";
+  else if (status === 503) code = "serviceUnavailable";
+  else if (status >= 500) code = "serverError";
+
+  const fieldErrors = {};
+  const errors = [];
+
+  if (data && typeof data === "object") {
+    if (Array.isArray(data.errors)) {
+      for (const item of data.errors) {
+        if (item != null && String(item).trim()) {
+          errors.push(String(item).trim());
+        }
+      }
+    } else if (data.errors && typeof data.errors === "object") {
+      for (const [rawField, messages] of Object.entries(data.errors)) {
+        const list = Array.isArray(messages) ? messages : [messages];
+        const firstMsg = list.find((m) => m != null && String(m).trim());
+        if (firstMsg) {
+          const text = String(firstMsg).trim();
+          fieldErrors[toCamelKey(rawField)] = text;
+          errors.push(text);
+        }
+      }
+    }
+
+    const message =
+      (typeof data.message === "string" && data.message.trim()) ||
+      (typeof data.detail === "string" && data.detail.trim()) ||
+      errors[0] ||
+      (typeof data.title === "string" && data.title.trim()) ||
+      fallbackText ||
+      `HTTP ${status}`;
+
+    return { code, message, fieldErrors, errors };
+  }
+
+  return {
+    code,
+    message: (typeof fallbackText === "string" && fallbackText.trim()) || `HTTP ${status}`,
+    fieldErrors,
+    errors,
+  };
+}
+
+export async function apiRequest(
+  path,
+  {
+    method = "GET",
+    body,
+    token,
+    headers = {},
+    signal,
+    baseUrl = getApiBaseUrl(),
+    skipUnauthorizedHandler = false,
+  } = {},
+) {
+  const cleanBase = String(baseUrl ?? "").trim().replace(/\/+$/, "");
+  if (!cleanBase) {
+    throw new ApiError({
+      status: 0,
+      code: "missingBaseUrl",
+      message: "VITE_API_BASE_URL is not configured.",
+    });
+  }
+
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${cleanBase}${normalizedPath}`;
+
+  const requestHeaders = { ...headers };
+  if (token) {
+    requestHeaders.Authorization = `Bearer ${token}`;
+  }
+
+  let payload;
+  if (body !== undefined) {
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      payload = body;
+    } else {
+      requestHeaders["Content-Type"] = requestHeaders["Content-Type"] ?? "application/json";
+      payload = JSON.stringify(body);
+    }
+  }
+
+  const controller = !signal ? new AbortController() : null;
+  const timeoutId = controller
+    ? setTimeout(() => controller.abort(), DEFAULT_API_TIMEOUT_MS)
+    : null;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: requestHeaders,
+      body: payload,
+      signal: signal ?? controller?.signal,
+    });
+  } catch (err) {
+    if (timeoutId) clearTimeout(timeoutId);
+    const isAbort = err?.name === "AbortError";
+    throw new ApiError({
+      status: 0,
+      code: isAbort ? "timeout" : "networkError",
+      message: isAbort ? "Request timed out." : "Network request failed.",
+    });
+  }
+
+  if (timeoutId) clearTimeout(timeoutId);
+
+  const rawText = await response.text();
+  let data = null;
+  if (rawText) {
+    const contentType = response.headers?.get?.("content-type") ?? "";
+    if (contentType.includes("json") || rawText.startsWith("{") || rawText.startsWith("[")) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+    }
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && token && !skipUnauthorizedHandler && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    const normalized = normalizeErrorPayload(response.status, data, data ? "" : rawText);
+    throw new ApiError({
+      status: response.status,
+      ...normalized,
+      data,
+    });
+  }
+
+  return data;
+}

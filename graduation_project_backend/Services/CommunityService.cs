@@ -183,7 +183,7 @@ public sealed class CommunityService : ICommunityService
         };
     }
 
-    private static IReadOnlyList<string> ParseTags(string? tagsJson)
+    internal static IReadOnlyList<string> ParseTags(string? tagsJson)
     {
         if (string.IsNullOrWhiteSpace(tagsJson))
         {
