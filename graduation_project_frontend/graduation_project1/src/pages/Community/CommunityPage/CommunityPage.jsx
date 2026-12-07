@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -6,6 +6,10 @@ import {
   useOutletContext,
   useParams,
 } from "react-router";
+
+import { isGuid } from "../../../api/media.js";
+import { translatePostMessage } from "../../../api/postErrors.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
 
 import StudyHeader from "../../Study/StudyHeader/StudyHeader.jsx";
 import EmptyState from "../../Study/EmptyState/EmptyState.jsx";
@@ -34,6 +38,8 @@ import { formatCount } from "../../../utils/format.js";
 import "../../Study/Search/Search.css";
 import "./CommunityPage.css";
 
+const TAB_TO_TYPE = { all: null, posts: "Post", questions: "Question", videos: "Video", live: "Live" };
+
 function CommunityPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -46,11 +52,55 @@ function CommunityPage() {
 
   const language = i18n.resolvedLanguage;
   const isArabic = language === "ar";
+  const serverCommunities = useServerCommunities();
 
-  const community = findCommunity(communityId);
-  const branch = findBranch(communityId, branchId);
+  const isServerCommunityId = isGuid(communityId);
+  const serverCommunity = isServerCommunityId
+    ? serverCommunities.communities.find((item) => item.id === communityId)
+    : null;
+  const serverBranches = isServerCommunityId ? serverCommunities.branchesByCommunity[communityId] ?? [] : [];
+  const serverBranch =
+    branchId && isGuid(branchId) ? serverBranches.find((item) => item.id === branchId) : null;
 
-  if (!community || (branchId && !branch)) {
+  const { loadBranches } = serverCommunities;
+  useEffect(() => {
+    if (!isServerCommunityId) return;
+    loadBranches(communityId).catch(() => {});
+  }, [communityId, isServerCommunityId, loadBranches]);
+
+  const { setQuery } = feed;
+  useEffect(() => {
+    if (!isServerCommunityId) return;
+    setQuery?.({
+      mode: branchId && isGuid(branchId) ? "branch" : "community",
+      communityId,
+      branchId: branchId && isGuid(branchId) ? branchId : null,
+      type: TAB_TO_TYPE[tab] ?? null,
+      tag: null,
+    });
+  }, [isServerCommunityId, communityId, branchId, tab, setQuery]);
+
+  const staticCommunity = findCommunity(communityId);
+  const staticBranch = findBranch(communityId, branchId);
+  const community = serverCommunity
+    ? {
+        ...serverCommunity,
+        members: serverCommunity.memberCount ?? 0,
+        name: { ar: serverCommunity.nameAr, en: serverCommunity.nameEn },
+        description: { ar: serverCommunity.descriptionAr, en: serverCommunity.descriptionEn },
+        branches: serverBranches.map((b) => ({
+          ...b,
+          name: { ar: b.nameAr, en: b.nameEn },
+        })),
+      }
+    : staticCommunity;
+  const branch = serverBranch
+    ? { ...serverBranch, name: { ar: serverBranch.nameAr, en: serverBranch.nameEn } }
+    : staticBranch;
+
+  const isWaitingServerCommunity = isServerCommunityId && serverCommunities.isLoading;
+
+  if (!isWaitingServerCommunity && (!community || (branchId && !branch))) {
     return (
       <>
         <StudyHeader
@@ -67,6 +117,15 @@ function CommunityPage() {
             {t("community.nav.explore")}
           </Link>
         </EmptyState>
+      </>
+    );
+  }
+
+  if (!community) {
+    return (
+      <>
+        <StudyHeader title={t("community.nav.explore")} backTo="/community/explore" />
+        <EmptyState icon="search" title={t("studyApp.feed.loading")} />
       </>
     );
   }
@@ -92,16 +151,15 @@ function CommunityPage() {
     branch &&
     !joinedBranches.some((item) => item.id === branch.id);
 
-  const placePosts = feed.posts.filter((post) => {
-    if (branch) {
-      return (
-        post.communityId === community.id &&
-        post.branchId === branch.id
-      );
-    }
+  const placePosts = isServerCommunityId
+    ? feed.posts
+    : feed.posts.filter((post) => {
+        if (branch) {
+          return post.communityId === community.id && post.branchId === branch.id;
+        }
 
-    return isGeneral || post.communityId === community.id;
-  });
+        return isGeneral || post.communityId === community.id;
+      });
 
   const visiblePosts = filterByType(placePosts, tab);
 
@@ -282,15 +340,29 @@ function CommunityPage() {
         </p>
       )}
 
-      <PostList
-        posts={visiblePosts}
-        actions={feed}
-        empty={{
-          icon: "comment",
-          title: t("community.page.emptyTitle"),
-          text: t("community.page.emptyText"),
-        }}
-      />
+      {feed.isLoading && visiblePosts.length === 0 ? (
+        <EmptyState icon="comment" title={t("studyApp.feed.loading")} />
+      ) : feed.error && visiblePosts.length === 0 ? (
+        <EmptyState
+          icon="comment"
+          title={t("studyApp.feed.loadError")}
+          text={translatePostMessage(t, feed.error.formError)}
+        >
+          <button type="button" className="search-clear" onClick={feed.reload}>
+            {t("studyApp.profile.retry")}
+          </button>
+        </EmptyState>
+      ) : (
+        <PostList
+          posts={visiblePosts}
+          actions={feed}
+          empty={{
+            icon: "comment",
+            title: t("community.page.emptyTitle"),
+            text: t("community.page.emptyText"),
+          }}
+        />
+      )}
     </>
   );
 }

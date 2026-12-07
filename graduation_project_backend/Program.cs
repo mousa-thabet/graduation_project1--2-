@@ -203,8 +203,9 @@ builder.Services
             JsonNamingPolicy.CamelCase;
     });
 
-// OpenAPI
+// OpenAPI and Swagger
 builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
@@ -219,6 +220,8 @@ if (builder.Configuration.GetValue<bool>("Identity:SeedRoles"))
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
 app.UseHttpsRedirection();

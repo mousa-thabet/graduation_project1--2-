@@ -57,8 +57,10 @@ function CommunityProfileHeader({ person, isMe, counts, isFollowed, onToggleFoll
   const [toast, setToast] = useState(null);
   const menuRef = useRef(null);
 
-  const joined = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(person.joinedAt);
-  const basePath = communityProfilePath(person.handle);
+  const joined = Number.isFinite(person.joinedAt)
+    ? new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(person.joinedAt)
+    : "";
+  const basePath = communityProfilePath(isMe ? person.handle : person.id || person.handle);
   // مساراته بترتيب انضمامه، ولون أول مسار تخصصي (غير العام) للغلاف الافتراضي
   const tracks = person.communities.map(findCommunity).filter(Boolean);
   const mainTrack = tracks.find((community) => community.id !== GENERAL_ID) ?? tracks[0];

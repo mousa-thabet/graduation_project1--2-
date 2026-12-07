@@ -21,7 +21,7 @@ function CommunityConnections() {
   const { handle, list } = useParams();
   const { profile, following, isFollowing, toggleFollow, me } = useOutletContext();
 
-  const isMe = handle === CURRENT_USER.handle;
+  const isMe = handle === profile.me.handle || (profile.me.id && handle === profile.me.id) || handle === CURRENT_USER.handle;
   const person = isMe ? { ...me, name: profile.profile.name, follows: following } : findCommunityPerson(handle);
 
   if (!person || !LISTS.includes(list)) {

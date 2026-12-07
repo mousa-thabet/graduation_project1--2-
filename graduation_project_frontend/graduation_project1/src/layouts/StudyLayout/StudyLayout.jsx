@@ -29,7 +29,6 @@ import { COMMUNITY_SOUNDS, SESSION_SOUNDS } from "../../data/sessionSounds.js";
 import { SESSION_SCENES } from "../../data/sessionScenes.js";
 import { CURRENT_USER } from "../../data/currentUser.js";
 import { formatClock } from "../../utils/format.js";
-import { simulateLike } from "../../utils/simulateServer.js";
 import "./StudyLayout.css";
 import "./PlanMode.css";
 
@@ -80,7 +79,7 @@ function StudyLayout() {
   const { pathname } = useLocation();
   const studyTheme = useTheme();
   const following = useFollowing();
-  const posts = useStudyPosts();
+  const posts = useStudyPosts({ section: "Study" });
   const notifications = useNotifications();
   // أصواتي المرفوعة: قرار الإدارة يصل كإشعار، والمقبولة تُضاف لخلاط الجلسة
   const mySounds = useMySounds({
@@ -145,18 +144,14 @@ function StudyLayout() {
     localStorage.setItem(SIDEBAR_HIDDEN_KEY, isSidebarHidden ? "yes" : "no");
   }, [isSidebarHidden]);
 
-  // النشر مع محاكاة السيرفر: بعد ثوانٍ يعجب شخص بالمنشور ويصل إشعار
+  // النشر عبر الخادم الفعلي (بدون محاكاة إعجابات وهمية)
   function addPost(data) {
-    const postId = posts.addPost(data);
-
-    simulateLike((person) => {
-      posts.receiveLike(postId);
-      notifications.receive({ type: "like", section: "study", actor: person, postId });
-    });
+    return posts.addPost(data);
   }
 
   // منشوراتي وتعليقاتي تظهر باسمي وصورتي الحاليين (حتى لو غيّرتهما بعد النشر)
-  const withMe = (author) => (author.id === CURRENT_USER.id ? profile.me : author);
+  const withMe = (author) =>
+    author.id === CURRENT_USER.id || (profile.me.id && author.id === profile.me.id) ? profile.me : author;
   const feedPosts = posts.posts.map((post) => ({
     ...post,
     author: withMe(post.author),

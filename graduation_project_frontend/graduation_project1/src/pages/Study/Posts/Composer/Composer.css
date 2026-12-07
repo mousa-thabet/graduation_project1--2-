@@ -242,6 +242,16 @@
   background: var(--color-primary-soft);
 }
 
+.composer__error {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
 /* أدوات الإشارة والاستطلاع الأصلية. */
 
 .mention-menu {

@@ -102,6 +102,9 @@ export function clearAuthSession() {
 }
 
 export function saveAuthSession(authResponse) {
+  if (!authResponse?.token || !authResponse?.user || typeof authResponse?.expiresAt !== "number") {
+    throw new Error("Invalid authentication response from server.");
+  }
   const session = buildSession(authResponse);
   if (typeof window !== "undefined") {
     localStorage.setItem(AUTH_KEY, JSON.stringify(session));
@@ -113,40 +116,50 @@ export function saveAuthSession(authResponse) {
   return session;
 }
 
+export async function verifyStoredSession({ baseUrl } = {}) {
+  const activeToken = storeState.session?.token;
+  if (!activeToken) return null;
+
+  try {
+    const freshUser = await getCurrentUser(activeToken, { skipUnauthorizedHandler: true, baseUrl });
+    if (storeState.session?.token !== activeToken) return null;
+    if (isSessionExpired(storeState.session)) {
+      clearAuthSession();
+      return null;
+    }
+    const updated = {
+      ...storeState.session,
+      user: freshUser,
+    };
+    if (typeof window !== "undefined") {
+      localStorage.setItem(AUTH_KEY, JSON.stringify(updated));
+    }
+    storeState = { session: updated, isChecking: false };
+    scheduleExpiryTimer(updated);
+    notifyListeners();
+    return updated;
+  } catch (err) {
+    if (storeState.session?.token !== activeToken) return null;
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      clearAuthSession();
+      return null;
+    }
+    if (isSessionExpired(storeState.session)) {
+      clearAuthSession();
+      return null;
+    }
+    storeState = { ...storeState, isChecking: false };
+    notifyListeners();
+    throw err;
+  }
+}
+
 function ensureInitialVerification() {
   if (typeof window === "undefined") return;
   if (!storeState.isChecking || !storeState.session?.token || verifyPromise) return;
 
-  const tokenToCheck = storeState.session.token;
-  verifyPromise = getCurrentUser(tokenToCheck, { skipUnauthorizedHandler: true })
-    .then((freshUser) => {
-      if (storeState.session?.token !== tokenToCheck) return;
-      if (isSessionExpired(storeState.session)) {
-        clearAuthSession();
-        return;
-      }
-      const updated = {
-        ...storeState.session,
-        user: freshUser,
-      };
-      localStorage.setItem(AUTH_KEY, JSON.stringify(updated));
-      storeState = { session: updated, isChecking: false };
-      scheduleExpiryTimer(updated);
-      notifyListeners();
-    })
-    .catch((err) => {
-      if (storeState.session?.token !== tokenToCheck) return;
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        clearAuthSession();
-        return;
-      }
-      if (isSessionExpired(storeState.session)) {
-        clearAuthSession();
-        return;
-      }
-      storeState = { ...storeState, isChecking: false };
-      notifyListeners();
-    })
+  verifyPromise = verifyStoredSession()
+    .catch(() => {})
     .finally(() => {
       verifyPromise = null;
     });
@@ -207,6 +220,10 @@ export function useAuth() {
     clearAuthSession();
   }
 
+  function refreshUser() {
+    return verifyStoredSession();
+  }
+
   const session = state.session && !isSessionExpired(state.session) ? state.session : null;
 
   return {
@@ -220,5 +237,6 @@ export function useAuth() {
     login,
     register,
     logout,
+    refreshUser,
   };
 }

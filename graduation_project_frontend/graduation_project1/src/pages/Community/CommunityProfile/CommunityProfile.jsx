@@ -11,10 +11,15 @@ import { ExamCard } from "../Exams/Exams.jsx";
 import { CourseCard } from "../Courses/Courses.jsx";
 import { STUDIO_PATH, isDraft } from "../Courses/courseUtils.js";
 import { findCommunity, localName } from "../../../data/communities.js";
+import { resolveMediaContentUrl } from "../../../api/media.js";
+import { translateProfileMessage } from "../../../api/profileErrors.js";
 import { CURRENT_USER } from "../../../data/currentUser.js";
-import { COMMUNITY_PEOPLE, findCommunityPerson } from "../../../data/communityPeople.js";
+import { COMMUNITY_PEOPLE } from "../../../data/communityPeople.js";
 import { getFollowersList, getFollowingList } from "../../../utils/people.js";
 import { formatCount, formatTimeAgo } from "../../../utils/format.js";
+import { usePublicProfile } from "../../../hooks/usePublicProfile.js";
+import { useAuthorPosts } from "../../../hooks/useServerCommunities.js";
+import { mapPostResponse } from "../../../hooks/useStudyPosts.js";
 import { useScrollTabs } from "../../../hooks/useScrollTabs.js";
 import "../../Profile/Profile.css";
 import "../Exams/Exams.css";
@@ -82,8 +87,18 @@ function ProfileView({ person, isMe }) {
   const language = i18n.resolvedLanguage;
   const listArgs = { isMe, person, me, myFollowing: following, people: COMMUNITY_PEOPLE };
 
-  // منشوراته حسب النوع، والمثبّت أول المنشورات
-  const authorPosts = feed.posts.filter((post) => post.author.id === person.id);
+  // منشوراته حسب النوع من الخادم، والمثبّت أول المنشورات
+  const remoteAuthor = useAuthorPosts(person.id, "Community");
+  const feedAuthorPosts = feed.posts.filter((post) => post.author.id === person.id);
+  const mergedAuthorMap = new Map(feedAuthorPosts.map((post) => [post.id, post]));
+  for (const dto of remoteAuthor.items) {
+    if (!mergedAuthorMap.has(dto.id)) {
+      const mapped = mapPostResponse(dto, { currentUserId: me.id });
+      if (isMe) mapped.author = { ...mapped.author, ...me };
+      mergedAuthorMap.set(dto.id, mapped);
+    }
+  }
+  const authorPosts = Array.from(mergedAuthorMap.values()).sort((a, b) => b.createdAt - a.createdAt);
   const ofType = (type) => authorPosts.filter((post) => (post.type ?? "post") === type);
   const ownPosts = ofType("post");
   const pinnedPost = authorPosts.find((post) => post.id === person.pinnedPostId && post.type !== "question");
@@ -148,11 +163,13 @@ function ProfileView({ person, isMe }) {
     navigate("/community", { state: { compose: true, draft } });
   }
 
-  // الاسم والصورة مشتركان (حسابي العام)، والباقي خاص بالتواصل
-  function handleSave({ fields, avatar, cover }) {
+  // الاسم والصورة مشتركان (/api/users/me/profile)، والباقي خاص بالتواصل (/api/users/me/community-profile)
+  async function handleSave({ fields, avatar, cover }) {
     const { name, ...communityFields } = fields;
-    profile.updateProfile({ fields: { name }, avatar });
-    communityProfile.updateProfile({ fields: communityFields, cover });
+    if (name !== profile.profile.name || avatar !== undefined) {
+      await profile.updateProfile({ fields: { name }, avatar });
+    }
+    await communityProfile.updateProfile({ fields: communityFields, cover });
     setIsEditing(false);
   }
 
@@ -327,16 +344,93 @@ function ProfileView({ person, isMe }) {
   );
 }
 
+function mapPublicCommunityPerson(data) {
+  if (!data) return null;
+  const community = data.communityProfile;
+  const joinedRaw = community?.joinedAtUtc ?? data.createdAtUtc;
+  const joinedMs = joinedRaw ? Date.parse(joinedRaw) : Date.now();
+
+  return {
+    id: data.userId,
+    handle: data.userName,
+    name: data.displayName || data.userName,
+    avatar: resolveMediaContentUrl(data.avatarUrl),
+    headline: community?.headline ?? "",
+    bio: community?.bio ?? "",
+    university: community?.university ?? "",
+    website: community?.website ?? "",
+    joinedAt: Number.isFinite(joinedMs) ? joinedMs : Date.now(),
+    cover: resolveMediaContentUrl(community?.coverUrl),
+    pinnedPostId: community?.pinnedPostId ?? null,
+    communities: [],
+    badges: [],
+    follows: [],
+    followers: [],
+    followsMe: false,
+  };
+}
+
 /**
- * حساب التواصل: /community/profile لحسابي، و /community/profile/اسم_المستخدم لأي شخص.
- * منفصل عن حساب ادرس معي: نبذة وتخصص وغلاف ومتابعات ومسودات خاصة بالتواصل.
+ * حساب التواصل: /community/profile لحسابي، و /community/profile/{userId} للملف العام.
+ * منفصل عن حساب ادرس معي: نبذة وتخصص وغلاف خاص بالتواصل.
  */
 function CommunityProfile() {
   const { t } = useTranslation();
   const { handle } = useParams();
   const { profile, communityProfile, memberships, following, me } = useOutletContext();
 
-  const isMe = !handle || handle === CURRENT_USER.handle;
+  const isMe =
+    !handle ||
+    handle === profile.me.handle ||
+    (profile.me.id && handle === profile.me.id) ||
+    handle === CURRENT_USER.handle;
+
+  const publicProfile = usePublicProfile(handle, { enabled: !isMe });
+
+  const isLoading = isMe
+    ? (profile.isLoading && !profile.hasLoaded) || (communityProfile.isLoading && !communityProfile.hasLoaded)
+    : publicProfile.isLoading;
+
+  if (isLoading) {
+    return (
+      <>
+        <StudyHeader title={t("studyApp.nav.profile")} backTo={isMe ? undefined : "/community"} />
+        <EmptyState icon="user" title={t("studyApp.profile.loading")} />
+      </>
+    );
+  }
+
+  const activeError = isMe
+    ? (!profile.hasLoaded && profile.error) || (!communityProfile.hasLoaded && communityProfile.error)
+    : publicProfile.error;
+
+  if (activeError) {
+    return (
+      <>
+        <StudyHeader title={t("studyApp.nav.profile")} backTo={isMe ? undefined : "/community"} />
+        <EmptyState
+          icon="userX"
+          title={t("studyApp.profile.loadError")}
+          text={translateProfileMessage(t, activeError.formError)}
+        >
+          <button
+            type="button"
+            className="profile__button"
+            onClick={() => {
+              if (isMe) {
+                profile.reload();
+                communityProfile.reload();
+              } else {
+                publicProfile.reload();
+              }
+            }}
+          >
+            {t("studyApp.profile.retry")}
+          </button>
+        </EmptyState>
+      </>
+    );
+  }
 
   // أنا بنفس شكل بيانات باقي الأشخاص
   const person = isMe
@@ -344,14 +438,17 @@ function CommunityProfile() {
         ...communityProfile.profile,
         ...me,
         name: profile.profile.name,
+        joinedAt: communityProfile.communityProfile?.joinedAtUtc
+          ? communityProfile.profile.joinedAt
+          : profile.profile.joinedAt,
         cover: communityProfile.cover,
         communities: memberships.joinedCommunities,
         follows: following,
         followsMe: false,
       }
-    : findCommunityPerson(handle);
+    : mapPublicCommunityPerson(publicProfile.data);
 
-  if (!person) {
+  if (!person || (!isMe && publicProfile.isNotFound)) {
     return (
       <>
         <StudyHeader title={t("studyApp.nav.profile")} backTo="/community" />
@@ -361,7 +458,7 @@ function CommunityProfile() {
   }
 
   // key: صفحة جديدة (تبويب "المنشورات") عند الانتقال من حساب لآخر
-  return <ProfileView key={person.handle} person={person} isMe={isMe} />;
+  return <ProfileView key={person.id || person.handle} person={person} isMe={isMe} />;
 }
 
 export default CommunityProfile;

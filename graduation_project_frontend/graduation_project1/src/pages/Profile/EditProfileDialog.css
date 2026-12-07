@@ -80,8 +80,13 @@
   transition: opacity 0.2s ease;
 }
 
-.edit-profile__save:hover {
+.edit-profile__save:hover:not(:disabled) {
   opacity: 0.85;
+}
+
+.edit-profile__save:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .edit-profile__body {

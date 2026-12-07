@@ -6,9 +6,10 @@ import "./Avatar.css";
  * person: { name, avatar }
  */
 function Avatar({ person }) {
-  if (person.avatar) return <img className="avatar-img" src={person.avatar} alt="" />;
+  if (person?.avatar) return <img className="avatar-img" src={person.avatar} alt="" />;
 
-  return person.name.trim().charAt(0).toUpperCase();
+  const initial = (person?.name ?? "").trim().charAt(0).toUpperCase();
+  return initial || "?";
 }
 
 export default Avatar;

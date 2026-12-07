@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import Icon from "../../../../components/Icon/Icon.jsx";
+import { extractPostError, translatePostMessage } from "../../../../api/postErrors.js";
 import ReportDialog from "../../../../components/ReportDialog/ReportDialog.jsx";
 import BlockedNotice from "../../../../components/BlockedNotice/BlockedNotice.jsx";
 import Lightbox from "../../../../components/Lightbox/Lightbox.jsx";
@@ -234,26 +235,51 @@ function PostCard({
       .catch(() => setToast(t("studyApp.post.copyFailed")));
   }
 
-  function handleSave() {
-    actions.toggleSave(post.id);
-    setToast(t(post.isSaved ? "studyApp.post.unsaved" : "studyApp.post.saved"));
+  async function handleSave() {
+    try {
+      const res = await actions.toggleSave(post.id);
+      const nowSaved = res?.isSaved ?? !post.isSaved;
+      setToast(t(nowSaved ? "studyApp.post.saved" : "studyApp.post.unsaved"));
+    } catch (err) {
+      setToast(translatePostMessage(t, extractPostError(err).formError));
+    }
+  }
+
+  async function handleToggleLike() {
+    try {
+      await actions.toggleLike(post.id);
+    } catch (err) {
+      setToast(translatePostMessage(t, extractPostError(err).formError));
+    }
   }
 
   // الضغط المزدوج يعجب فقط (لا يلغي الإعجاب)
   function handleDoubleLike() {
-    if (!post.isLiked) actions.toggleLike(post.id);
+    if (!post.isLiked) handleToggleLike();
     setHeartBurst((count) => count + 1);
   }
 
-  function handleSaveEdit(text) {
-    actions.editPost(post.id, text);
-    setIsEditing(false);
+  async function handleSaveEdit(text) {
+    try {
+      await actions.editPost(post.id, text);
+      setIsEditing(false);
+    } catch (err) {
+      setToast(translatePostMessage(t, extractPostError(err).formError));
+    }
+  }
+
+  async function handleDelete() {
+    try {
+      await actions.deletePost(post.id);
+    } catch (err) {
+      setToast(translatePostMessage(t, extractPostError(err).formError));
+    }
   }
 
   // reason: سبب البلاغ (بالتواصل بيوصل للأدمن مع البلاغ)
   function handleReport(reason) {
-    if (reportTarget.type === "post") actions.report(post.id, reason);
-    else actions.reportComment(reportTarget.id);
+    if (reportTarget.type === "post") actions.report?.(post.id, reason);
+    else actions.reportComment?.(reportTarget.id);
 
     setReportTarget(null);
   }
@@ -264,8 +290,16 @@ function PostCard({
     navigate(`${basePath}/post/${post.id}`);
   }
 
+  const { loadComments } = actions;
+  useEffect(() => {
+    if (showComments) {
+      loadComments?.(post.id)?.catch?.(() => {});
+    }
+  }, [showComments, post.id, loadComments]);
+
   const minutes = post.achievement?.minutes ?? 0;
-  const authorPath = profilePath(post.author.handle);
+  const authorPath = profilePath(post.isMine ? post.author.handle : post.author.id || post.author.handle);
+  const displayedCommentCount = Math.max(post.commentCount ?? 0, post.comments?.length ?? 0);
   // التثبيت في حسابي متاح لمنشوراتي فقط
   const canPin = post.isMine && actions.togglePin;
   const isPinnedInProfile = actions.pinnedPostId === post.id;
@@ -365,26 +399,31 @@ function PostCard({
                         type="button"
                         role="menuitem"
                         className="post__menu-item is-danger"
-                        onClick={() => actions.deletePost(post.id)}
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          handleDelete();
+                        }}
                       >
                         <Icon name="trash" size={16} />
                         {t("studyApp.post.delete")}
                       </button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="post__menu-item is-danger"
-                      disabled={post.isReported}
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        setReportTarget({ type: "post" });
-                      }}
-                    >
-                      <Icon name="flag" size={16} />
-                      {post.isReported ? t("studyApp.post.reported") : t("studyApp.post.report")}
-                    </button>
+                    actions.report && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="post__menu-item is-danger"
+                        disabled={post.isReported}
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          setReportTarget({ type: "post" });
+                        }}
+                      >
+                        <Icon name="flag" size={16} />
+                        {post.isReported ? t("studyApp.post.reported") : t("studyApp.post.report")}
+                      </button>
+                    )
                   )}
                 </div>
               )}
@@ -438,7 +477,17 @@ function PostCard({
               )}
 
               {post.poll && (
-                <Poll poll={post.poll} showResults={post.isMine} onVote={(optionId) => actions.vote(post.id, optionId)} />
+                <Poll
+                  poll={post.poll}
+                  showResults={post.isMine}
+                  onVote={async (optionId) => {
+                    try {
+                      await actions.vote(post.id, optionId);
+                    } catch (err) {
+                      setToast(translatePostMessage(t, extractPostError(err).formError));
+                    }
+                  }}
+                />
               )}
 
               {post.media && (
@@ -462,7 +511,7 @@ function PostCard({
               onClick={() => setShowComments((isOpen) => !isOpen)}
             >
               <Icon name="comment" size={18} />
-              <span>{formatCount(post.comments.length, language)}</span>
+              <span>{formatCount(displayedCommentCount, language)}</span>
             </button>
 
             <button
@@ -470,7 +519,7 @@ function PostCard({
               className={`post__action post__action--like ${post.isLiked ? "is-liked" : ""}`}
               aria-pressed={post.isLiked}
               aria-label={t("studyApp.post.like")}
-              onClick={() => actions.toggleLike(post.id)}
+              onClick={handleToggleLike}
             >
               <Icon name="heart" size={18} />
               <span key={post.likes}>{formatCount(post.likes, language)}</span>
@@ -502,9 +551,13 @@ function PostCard({
           {showComments && (
             <Comments
               comments={post.comments}
+              isLoadingComments={actions.commentLoading?.[post.id]}
+              commentError={actions.commentErrors?.[post.id]}
+              onRetryComments={() => actions.loadComments?.(post.id, { force: true })}
               onSubmit={(text, reply) => actions.addComment(post.id, text, reply)}
               onLike={actions.toggleCommentLike}
-              onReport={(id) => setReportTarget({ type: "comment", id })}
+              onReport={actions.reportComment ? (id) => setReportTarget({ type: "comment", id }) : undefined}
+              onEdit={actions.editComment ? (id, nextText) => actions.editComment(post.id, id, nextText) : undefined}
               onDelete={(id) => actions.deleteComment(post.id, id)}
             />
           )}

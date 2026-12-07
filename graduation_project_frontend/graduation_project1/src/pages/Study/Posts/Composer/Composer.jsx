@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { useTranslation } from "react-i18next";
+import { extractPostError, translatePostMessage } from "../../../../api/postErrors.js";
 import Icon from "../../../../components/Icon/Icon.jsx";
 import AudioPlayer from "../../../../components/AudioPlayer/AudioPlayer.jsx";
 import Avatar from "../../../../components/Avatar/Avatar.jsx";
@@ -129,6 +130,8 @@ function Composer({
 
   const [mention, setMention] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPosting, setIsPosting] = useState(false);
+  const [postError, setPostError] = useState("");
 
   const fileRef = useRef(null);
   const pendingCaretRef = useRef(null);
@@ -209,6 +212,7 @@ function Composer({
 
   function handleChange(event) {
     setText(event.target.value);
+    setPostError("");
     updateMention(event.target);
   }
 
@@ -301,11 +305,13 @@ function Composer({
       name: file.name,
       file,
     });
+    setPostError("");
   }
 
   function removeMedia() {
     URL.revokeObjectURL(media.src);
     setMedia(null);
+    setPostError("");
   }
 
   function clear() {
@@ -316,20 +322,28 @@ function Composer({
     setText("");
     setMedia(null);
     setPoll(null);
+    setPostError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!canPost) return;
+    if (!canPost || isPosting) return;
 
-    onPost({
-      text: text.trim(),
-      file: media?.file,
-      poll: poll && pollOptions,
-    });
-
-    clear();
+    setIsPosting(true);
+    setPostError("");
+    try {
+      await onPost({
+        text: text.trim(),
+        file: media?.file,
+        poll: poll && pollOptions,
+      });
+      clear();
+    } catch (err) {
+      setPostError(extractPostError(err).formError);
+    } finally {
+      setIsPosting(false);
+    }
   }
 
   function handleSaveDraft() {
@@ -582,12 +596,18 @@ function Composer({
             <button
               type="submit"
               className="composer__submit"
-              disabled={!canPost}
+              disabled={!canPost || isPosting}
             >
-              {t("studyApp.composer.post")}
+              {isPosting ? t("studyApp.composer.posting") : t("studyApp.composer.post")}
             </button>
           </div>
         </div>
+
+        {postError && (
+          <p className="composer__error" role="alert">
+            {translatePostMessage(t, postError)}
+          </p>
+        )}
       </div>
     </form>
   );

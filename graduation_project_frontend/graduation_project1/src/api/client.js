@@ -30,8 +30,10 @@ function toCamelKey(key) {
 
 function normalizeErrorPayload(status, data, fallbackText) {
   let code = "requestFailed";
-  if (status === 401) code = "unauthorized";
+  if (status === 400) code = "badRequest";
+  else if (status === 401) code = "unauthorized";
   else if (status === 403) code = "forbidden";
+  else if (status === 404) code = "notFound";
   else if (status === 429) code = "rateLimited";
   else if (status === 503) code = "serviceUnavailable";
   else if (status >= 500) code = "serverError";

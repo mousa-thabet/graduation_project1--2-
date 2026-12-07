@@ -1,301 +1,742 @@
-import { useEffect, useRef, useState } from "react";
-import { STUDY_POSTS } from "../data/studyPosts.js";
-import { CURRENT_USER } from "../data/currentUser.js";
-import { deleteMedia, getMedia, saveMedia } from "../utils/mediaStore.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError } from "../api/client.js";
+import { buildMediaContentPath, isGuid, resolveMediaContentUrl } from "../api/media.js";
+import { extractPostError } from "../api/postErrors.js";
+import {
+  addCommentRequest,
+  createPostRequest,
+  deleteCommentRequest,
+  deletePostRequest,
+  getBranchPostsRequest,
+  getCommunityPostsRequest,
+  getFeedRequest,
+  getPostByIdRequest,
+  getPostCommentsRequest,
+  getPostLikesRequest,
+  getPostPollRequest,
+  getPostsRequest,
+  getSavedPostsRequest,
+  retractPollVoteRequest,
+  toggleCommentLikeRequest,
+  togglePostLikeRequest,
+  togglePostSaveRequest,
+  updateCommentRequest,
+  updatePostRequest,
+  votePollRequest,
+} from "../api/posts.js";
+import { useAuth } from "./useAuth.js";
 
-const STORAGE_KEY = "areatk-study-feed";
+const HASHTAG_RE = /(?:^|\s)#([\p{L}\p{N}_-]{1,100})/gu;
+const MAX_TAGS_PER_POST = 10;
 
-const EMPTY_STATE = {
-  myPosts: [],
-  liked: [],
-  reported: [],
-  comments: {},
-  likedComments: [],
-  reportedComments: [],
-  saved: [],
-  votes: {},
-};
+export function extractHashtags(text, explicitTags = []) {
+  const seen = new Set();
+  const tags = [];
 
-function loadState(storageKey) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved) return { ...EMPTY_STATE, ...saved };
-  } catch {
-    // بيانات تالفة: نبدأ من جديد
+  for (const raw of explicitTags || []) {
+    const clean = String(raw ?? "").replace(/^#/, "").trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      tags.push(clean.slice(0, 100));
+    }
   }
 
-  return EMPTY_STATE;
+  if (typeof text === "string") {
+    for (const match of text.matchAll(HASHTAG_RE)) {
+      const clean = match[1]?.trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        tags.push(clean);
+      }
+      if (tags.length >= MAX_TAGS_PER_POST) break;
+    }
+  }
+
+  return tags.slice(0, MAX_TAGS_PER_POST);
 }
 
-// الرابط المؤقت (blob) لا يُحفظ؛ نحفظ رقم الملف فقط ونقرأه من IndexedDB لاحقًا
-function toSavedPost(post) {
-  if (!post.media?.mediaId) return post;
-
-  const { src, ...media } = post.media;
-  return { ...post, media };
+function toTimestamp(isoString) {
+  if (!isoString) return Date.now();
+  const parsed = Date.parse(isoString);
+  return Number.isFinite(parsed) ? parsed : Date.now();
 }
 
-// إضافة عنصر إلى قائمة أو إزالته منها
-function toggleItem(list, item) {
-  return list.includes(item) ? list.filter((value) => value !== item) : [...list, item];
+function toBackendType(rawType) {
+  const normalized = String(rawType ?? "Post").trim().toLowerCase();
+  if (normalized === "question" || normalized === "questions") return "Question";
+  if (normalized === "live") return "Live";
+  if (normalized === "video" || normalized === "videos") return "Video";
+  return "Post";
+}
+
+export function mapMediaSummary(item) {
+  if (!item?.mediaId) return null;
+  return {
+    id: item.id,
+    mediaId: item.mediaId,
+    type: String(item.type || "Image").toLowerCase(),
+    name: item.name ?? "",
+    sortOrder: item.sortOrder ?? 0,
+    src: resolveMediaContentUrl(buildMediaContentPath(item.mediaId)),
+  };
+}
+
+export function mapPollResponse(pollDto) {
+  if (!pollDto) return null;
+  const options = Array.isArray(pollDto.options) ? pollDto.options : [];
+  return {
+    id: pollDto.pollId,
+    postId: pollDto.postId,
+    totalVotes: pollDto.totalVotes ?? 0,
+    myVote: pollDto.myVoteOptionId ?? null,
+    hasVoted: Boolean(pollDto.hasVoted),
+    options: [...options]
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      .map((opt) => ({
+        id: opt.optionId,
+        text: opt.text,
+        votes: opt.voteCount ?? 0,
+        percentage: opt.percentage ?? 0,
+      })),
+  };
+}
+
+export function mapCommentResponse(commentDto, { currentUserId = null, likedCommentIds } = {}) {
+  const authorHandle = commentDto.authorUserName ?? "";
+  return {
+    id: commentDto.id,
+    postId: commentDto.postId,
+    author: {
+      id: commentDto.authorId,
+      handle: authorHandle,
+      name: commentDto.authorDisplayName || authorHandle,
+      avatar: null,
+      badges: [],
+    },
+    parentId: commentDto.parentCommentId ?? null,
+    replyTo: commentDto.replyToHandle ?? null,
+    text: commentDto.text ?? "",
+    likes: commentDto.likeCount ?? 0,
+    replyCount: commentDto.replyCount ?? 0,
+    reports: 0,
+    isMine: Boolean(currentUserId && commentDto.authorId === currentUserId),
+    isLiked: Boolean(likedCommentIds?.has(commentDto.id)),
+    isReported: false,
+    createdAt: toTimestamp(commentDto.createdAtUtc),
+    editedAt: commentDto.updatedAtUtc ? toTimestamp(commentDto.updatedAtUtc) : null,
+  };
+}
+
+export function mapPostResponse(
+  postDto,
+  { currentUserId = null, likedPostIds, savedPostIds, commentsByPost, pollByPost, likedCommentIds } = {},
+) {
+  const id = postDto.id ?? postDto.postId;
+  const authorHandle = postDto.authorUserName ?? "";
+  const mediaList = Array.isArray(postDto.media) ? postDto.media.map(mapMediaSummary).filter(Boolean) : [];
+  const rawComments = commentsByPost?.[id] ?? [];
+  const pollDto = pollByPost?.[id] ?? null;
+
+  const hasAchievement =
+    postDto.achievementMinutes != null ||
+    Boolean(postDto.achievementTask) ||
+    postDto.achievementStreak != null;
+
+  return {
+    id,
+    author: {
+      id: postDto.authorId,
+      handle: authorHandle,
+      name: postDto.authorDisplayName || authorHandle,
+      avatar: null,
+      badges: [],
+    },
+    section: postDto.section ?? "Study",
+    type: String(postDto.type || "Post").toLowerCase(),
+    communityId: postDto.communityId ?? null,
+    communityNameAr: postDto.communityNameAr ?? null,
+    communityNameEn: postDto.communityNameEn ?? null,
+    branchId: postDto.branchId ?? null,
+    branchNameAr: postDto.branchNameAr ?? null,
+    branchNameEn: postDto.branchNameEn ?? null,
+    text: postDto.text ?? "",
+    tags: Array.isArray(postDto.tags) ? postDto.tags : [],
+    media: mediaList[0] ?? null,
+    mediaList,
+    achievement: hasAchievement
+      ? {
+          minutes: postDto.achievementMinutes ?? 0,
+          task: postDto.achievementTask ?? "",
+          streak: postDto.achievementStreak ?? 0,
+        }
+      : null,
+    ...(postDto.achievementMinutes != null ? { kind: "achievement" } : {}),
+    live: postDto.liveStatus
+      ? {
+          status: String(postDto.liveStatus).toLowerCase(),
+          startedAt: postDto.liveStartedAtUtc ? toTimestamp(postDto.liveStartedAtUtc) : null,
+          endedAt: postDto.liveEndedAtUtc ? toTimestamp(postDto.liveEndedAtUtc) : null,
+          isRecorded: Boolean(postDto.liveIsRecorded),
+          thumbnailMediaId: postDto.liveThumbnailMediaId ?? null,
+        }
+      : null,
+    poll: mapPollResponse(pollDto),
+    likes: postDto.likeCount ?? 0,
+    saveCount: postDto.saveCount ?? 0,
+    commentCount: postDto.commentCount ?? rawComments.length,
+    reports: 0,
+    isMine: Boolean(currentUserId && postDto.authorId === currentUserId),
+    isLiked: Boolean(likedPostIds?.has(id)),
+    isSaved: Boolean(savedPostIds?.has(id)),
+    isReported: false,
+    comments: rawComments.map((c) => mapCommentResponse(c, { currentUserId, likedCommentIds })),
+    createdAt: toTimestamp(postDto.createdAtUtc ?? postDto.postCreatedAtUtc),
+    editedAt: (postDto.updatedAtUtc ?? postDto.postUpdatedAtUtc)
+      ? toTimestamp(postDto.updatedAtUtc ?? postDto.postUpdatedAtUtc)
+      : null,
+    savedAt: postDto.savedAtUtc ? toTimestamp(postDto.savedAtUtc) : null,
+  };
+}
+
+function mergeUniqueById(existing, incoming, { prepend = false } = {}) {
+  const byId = new Map();
+  const order = [];
+  const first = prepend ? incoming : existing;
+  const second = prepend ? existing : incoming;
+
+  for (const item of [...first, ...second]) {
+    const id = item.id ?? item.postId;
+    if (!id) continue;
+    if (!byId.has(id)) {
+      order.push(id);
+    }
+    byId.set(id, item);
+  }
+
+  return order.map((id) => byId.get(id));
 }
 
 /**
- * المنشورات: النشر والتعديل، الإعجاب، الحفظ، الاستطلاعات، التعليقات والردود، والإبلاغ.
- * النصوص والتفاعلات في localStorage، والملفات المرفوعة في IndexedDB.
- * يُستدعى مرة واحدة في القالب (StudyLayout أو CommunityLayout) ويصل لكل الصفحات عبر Outlet context.
- *
- * نفس الكود يخدم القسمين، وكل قسم له منشوراته ومكان حفظه:
- * storageKey: مفتاح الحفظ  •  initialPosts: المنشورات التجريبية
+ * إدارة المنشورات والتغذية والتعليقات والتفاعلات من الخادم الفعلي.
+ * يحلّ مكان البيانات التجريبية وlocalStorage، دون حذف البيانات المحلية القديمة.
  */
-export function useStudyPosts({ storageKey = STORAGE_KEY, initialPosts = STUDY_POSTS } = {}) {
-  const [state, setState] = useState(() => loadState(storageKey));
-  const [mediaUrls, setMediaUrls] = useState({});
-  const createdUrlsRef = useRef([]);
+export function useStudyPosts({ section = "Study" } = {}) {
+  const { token, user } = useAuth();
+  const currentUserId = user?.id ?? null;
 
-  useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify({ ...state, myPosts: state.myPosts.map(toSavedPost) }));
-  }, [state, storageKey]);
+  const [query, setQueryState] = useState({
+    mode: "all", // "all" | "following" | "community" | "branch"
+    type: null,
+    tag: null,
+    search: null,
+    communityId: null,
+    branchId: null,
+  });
 
-  // قراءة ملفات منشوراتي من IndexedDB مرة واحدة عند فتح الصفحة
-  useEffect(() => {
-    let isCancelled = false;
-    const createdUrls = createdUrlsRef.current;
+  const [rawPosts, setRawPosts] = useState([]);
+  const [savedRawPosts, setSavedRawPosts] = useState([]);
+  const [commentsByPost, setCommentsByPost] = useState({});
+  const [commentLoading, setCommentLoading] = useState({});
+  const [commentErrors, setCommentErrors] = useState({});
+  const [pollByPost, setPollByPost] = useState({});
+  const [likedPostIds, setLikedPostIds] = useState(() => new Set());
+  const [savedPostIds, setSavedPostIds] = useState(() => new Set());
+  const [likedCommentIds, setLikedCommentIds] = useState(() => new Set());
 
-    state.myPosts
-      .filter((post) => post.media?.mediaId && !post.media.src)
-      .forEach(async ({ media }) => {
-        const file = await getMedia(media.mediaId).catch(() => null);
-        if (!file || isCancelled) return;
+  const [pageInfo, setPageInfo] = useState({ page: 1, totalPages: 0, hasNextPage: false });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [error, setError] = useState(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
-        const url = URL.createObjectURL(file);
-        createdUrls.push(url);
-        setMediaUrls((current) => ({ ...current, [media.mediaId]: url }));
-      });
+  const pollByPostRef = useRef(pollByPost);
+  pollByPostRef.current = pollByPost;
 
-    // حذف الروابط المؤقتة من الذاكرة عند مغادرة الصفحة
-    return () => {
-      isCancelled = true;
-      createdUrls.forEach((url) => URL.revokeObjectURL(url));
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const setQuery = useCallback((nextOrUpdater) => {
+    setQueryState((current) => {
+      const next = typeof nextOrUpdater === "function" ? nextOrUpdater(current) : { ...current, ...nextOrUpdater };
+      const unchanged =
+        next.mode === current.mode &&
+        next.type === current.type &&
+        next.tag === current.tag &&
+        next.search === current.search &&
+        next.communityId === current.communityId &&
+        next.branchId === current.branchId;
+      return unchanged ? current : next;
+    });
   }, []);
 
-  // إضافة تفاعلاتي على التعليق (إعجاب، بلاغ، هل هو تعليقي)
-  function withMyCommentState(comment) {
-    const isLiked = state.likedComments.includes(comment.id);
-    const isReported = state.reportedComments.includes(comment.id);
+  const fetchPostsPage = useCallback(
+    async (pageNumber, signal) => {
+      const normalizedType = query.type ? toBackendType(query.type) : undefined;
+      if (query.mode === "following") {
+        if (!token) {
+          return { items: [], page: 1, totalPages: 0, hasNextPage: false };
+        }
+        return getFeedRequest(
+          { page: pageNumber, pageSize: 20, section, type: normalizedType, includeOwn: true },
+          { token, signal },
+        );
+      }
 
-    return {
-      ...comment,
-      isMine: comment.author.id === CURRENT_USER.id,
-      isLiked,
-      isReported,
-      likes: (comment.likes ?? 0) + (isLiked ? 1 : 0),
-      reports: (comment.reports ?? 0) + (isReported ? 1 : 0),
-    };
-  }
+      if (query.mode === "branch" && query.communityId && query.branchId) {
+        return getBranchPostsRequest(
+          query.communityId,
+          query.branchId,
+          { page: pageNumber, pageSize: 20, type: normalizedType, search: query.search },
+          { token, signal },
+        );
+      }
 
-  // إضافة صوتي على الاستطلاع (إن صوّتُّ)
-  function withMyVote(postId, poll) {
-    const myVote = state.votes[postId];
+      if (query.mode === "community" && query.communityId) {
+        return getCommunityPostsRequest(
+          query.communityId,
+          { page: pageNumber, pageSize: 20, branchId: query.branchId, type: normalizedType, search: query.search },
+          { token, signal },
+        );
+      }
 
-    return {
-      ...poll,
-      myVote,
-      options: poll.options.map((option) => ({ ...option, votes: option.votes + (option.id === myVote ? 1 : 0) })),
-    };
-  }
+      return getPostsRequest(
+        {
+          page: pageNumber,
+          pageSize: 20,
+          section,
+          type: normalizedType,
+          tag: query.tag,
+          search: query.search,
+        },
+        { token, signal },
+      );
+    },
+    [query, section, token],
+  );
 
-  // دمج منشوراتي مع منشورات الآخرين، وإضافة تفاعلاتي عليها
-  const posts = [...state.myPosts, ...initialPosts]
-    .map((post) => {
-      const isLiked = state.liked.includes(post.id);
-      const isReported = state.reported.includes(post.id);
-      const media = post.media && { ...post.media, src: post.media.src ?? mediaUrls[post.media.mediaId] };
-
-      return {
-        ...post,
-        media,
-        isMine: post.author.id === CURRENT_USER.id,
-        isLiked,
-        isReported,
-        isSaved: state.saved.includes(post.id),
-        poll: post.poll && withMyVote(post.id, post.poll),
-        likes: post.likes + (isLiked ? 1 : 0),
-        reports: post.reports + (isReported ? 1 : 0),
-        comments: [...post.comments, ...(state.comments[post.id] ?? [])].map(withMyCommentState),
-      };
-    })
-    .sort((a, b) => b.createdAt - a.createdAt);
-
-  // ----- المنشورات -----
-
-  // file: الملف الأصلي من جهاز المستخدم، poll: نصوص خيارات الاستطلاع
-  // achievement: إنجاز من جلستي { minutes, task, streak } (كلها اختيارية)
-  // extra: معلومات إضافية تُحفظ مع المنشور (في التواصل: النوع، المجتمع، الفرع، الوسوم)
-  // ترجع رقم المنشور الجديد
-  function addPost({ text, file, poll, achievement, ...extra }) {
-    const id = crypto.randomUUID();
-    let media = null;
-
-    if (file) {
-      const src = URL.createObjectURL(file);
-      createdUrlsRef.current.push(src);
-      media = { type: file.type.split("/")[0], name: file.name, mediaId: id, src };
-      saveMedia(id, file);
+  // Hydrate saved posts IDs whenever authenticated
+  useEffect(() => {
+    if (!token) {
+      setSavedRawPosts([]);
+      setSavedPostIds(new Set());
+      setLikedPostIds(new Set());
+      setLikedCommentIds(new Set());
+      return undefined;
     }
 
-    const post = {
-      id,
-      ...extra,
-      ...(achievement && { kind: "achievement", achievement }),
-      author: CURRENT_USER,
-      createdAt: Date.now(),
-      text,
-      media,
-      poll: poll?.length
-        ? { options: poll.map((option, index) => ({ id: `${id}-${index}`, text: option, votes: 0 })) }
-        : null,
-      likes: 0,
-      reports: 0,
-      comments: [],
-    };
+    const controller = new AbortController();
+    getSavedPostsRequest({ page: 1, pageSize: 50 }, { token, signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        setSavedRawPosts(items);
+        setSavedPostIds(new Set(items.map((item) => item.postId)));
+      })
+      .catch(() => {
+        // Silently ignore background saved-state hydration failure; Saved page handles explicit errors
+      });
 
-    setState((current) => ({ ...current, myPosts: [post, ...current.myPosts] }));
-    return id;
-  }
+    return () => controller.abort();
+  }, [token, reloadTick]);
 
-  // إعجاب من شخص آخر على منشوري (سيصل من السيرفر لاحقًا)
-  function receiveLike(postId) {
-    setState((current) => ({
-      ...current,
-      myPosts: current.myPosts.map((post) => (post.id === postId ? { ...post, likes: post.likes + 1 } : post)),
-    }));
-  }
+  // Fetch active list (page 1)
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
 
-  // تعديل نص منشوري مع حفظ وقت التعديل
-  function editPost(postId, text) {
-    setState((current) => ({
-      ...current,
-      myPosts: current.myPosts.map((post) =>
-        post.id === postId ? { ...post, text, editedAt: Date.now() } : post
-      ),
-    }));
-  }
+    fetchPostsPage(1, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        setRawPosts(items);
+        setPageInfo({
+          page: res?.page ?? 1,
+          totalPages: res?.totalPages ?? 0,
+          hasNextPage: Boolean(res?.hasNextPage),
+        });
+        setIsLoading(false);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setRawPosts([]);
+        setError(extractPostError(err));
+        setIsLoading(false);
+      });
 
-  // تحديث معلومات منشوري (مثل حالة البث المباشر)، مع ملف اختياري يُحفظ كوسائط المنشور
-  // مثال: انتهاء البث ← { live: { status: "ended" } } مع تسجيل البث كفيديو
-  function updatePost(postId, changes, file) {
-    let media = null;
+    return () => controller.abort();
+  }, [fetchPostsPage, reloadTick]);
 
-    if (file) {
-      const src = URL.createObjectURL(file);
-      createdUrlsRef.current.push(src);
-      media = { type: file.type.split("/")[0], name: file.name, mediaId: postId, src };
-      saveMedia(postId, file);
+  const reload = useCallback(() => {
+    setReloadTick((n) => n + 1);
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    if (isLoading || isLoadingMore || !pageInfo.hasNextPage) return;
+    setIsLoadingMore(true);
+    setError(null);
+    try {
+      const nextPage = pageInfo.page + 1;
+      const res = await fetchPostsPage(nextPage);
+      const items = Array.isArray(res?.items) ? res.items : [];
+      setRawPosts((current) => mergeUniqueById(current, items));
+      setPageInfo({
+        page: res?.page ?? nextPage,
+        totalPages: res?.totalPages ?? 0,
+        hasNextPage: Boolean(res?.hasNextPage),
+      });
+    } catch (err) {
+      setError(extractPostError(err));
+    } finally {
+      setIsLoadingMore(false);
     }
+  }, [fetchPostsPage, isLoading, isLoadingMore, pageInfo.hasNextPage, pageInfo.page]);
 
-    setState((current) => ({
-      ...current,
-      myPosts: current.myPosts.map((post) =>
-        post.id === postId ? { ...post, ...changes, ...(media && { media }) } : post
-      ),
-    }));
-  }
+  const loadComments = useCallback(
+    async (postId, { force = false } = {}) => {
+      if (!postId || !isGuid(postId)) return [];
+      if (!force && commentsByPost[postId]) return commentsByPost[postId];
 
-  function deletePost(postId) {
-    const post = state.myPosts.find((item) => item.id === postId);
-    if (post?.media?.mediaId) deleteMedia(post.media.mediaId);
+      setCommentLoading((c) => ({ ...c, [postId]: true }));
+      setCommentErrors((c) => ({ ...c, [postId]: null }));
+      try {
+        const res = await getPostCommentsRequest(postId, { page: 1, pageSize: 50 }, { token });
+        const items = Array.isArray(res?.items) ? res.items : [];
+        setCommentsByPost((c) => ({ ...c, [postId]: items }));
+        return items;
+      } catch (err) {
+        setCommentErrors((c) => ({ ...c, [postId]: extractPostError(err) }));
+        throw err;
+      } finally {
+        setCommentLoading((c) => ({ ...c, [postId]: false }));
+      }
+    },
+    [commentsByPost, token],
+  );
 
-    setState((current) => ({
-      ...current,
-      myPosts: current.myPosts.filter((item) => item.id !== postId),
-    }));
-  }
+  const loadPost = useCallback(
+    async (postId) => {
+      if (!postId || !isGuid(postId)) {
+        throw new ApiError({ status: 400, code: "badRequest", message: "Invalid post ID." });
+      }
 
-  function toggleLike(postId) {
-    setState((current) => ({ ...current, liked: toggleItem(current.liked, postId) }));
-  }
+      const postDto = await getPostByIdRequest(postId, { token });
+      setRawPosts((current) => mergeUniqueById(current, [postDto]));
 
-  function toggleSave(postId) {
-    setState((current) => ({ ...current, saved: toggleItem(current.saved, postId) }));
-  }
+      const [commentsRes, likesRes, pollRes] = await Promise.all([
+        getPostCommentsRequest(postId, { page: 1, pageSize: 50 }, { token }).catch(() => null),
+        token && currentUserId ? getPostLikesRequest(postId, { token }).catch(() => null) : Promise.resolve(null),
+        getPostPollRequest(postId, { token }).catch((err) => {
+          if (err instanceof ApiError && err.status === 404) return null;
+          return null;
+        }),
+      ]);
 
-  // صوت واحد فقط لكل مستخدم في الاستطلاع
-  function vote(postId, optionId) {
-    setState((current) =>
-      current.votes[postId] ? current : { ...current, votes: { ...current.votes, [postId]: optionId } }
-    );
-  }
+      if (commentsRes?.items) {
+        setCommentsByPost((c) => ({ ...c, [postId]: commentsRes.items }));
+      }
 
-  // كل مستخدم يبلّغ مرة واحدة فقط على المنشور
-  function report(postId) {
-    setState((current) =>
-      current.reported.includes(postId) ? current : { ...current, reported: [...current.reported, postId] }
-    );
-  }
+      if (likesRes?.users && currentUserId) {
+        const isLiked = likesRes.users.some((u) => u.userId === currentUserId);
+        setLikedPostIds((prev) => {
+          const next = new Set(prev);
+          if (isLiked) next.add(postId);
+          else next.delete(postId);
+          return next;
+        });
+      }
 
-  // ----- التعليقات -----
+      if (pollRes) {
+        setPollByPost((p) => ({ ...p, [postId]: pollRes }));
+      }
 
-  // reply: { parentId, handle } عند الرد على تعليق (اختياري)
-  function addComment(postId, text, reply) {
-    const comment = {
-      id: crypto.randomUUID(),
-      author: CURRENT_USER,
-      createdAt: Date.now(),
-      text,
-      likes: 0,
-      reports: 0,
-      ...(reply && { parentId: reply.parentId, replyTo: reply.handle }),
-    };
+      return postDto;
+    },
+    [currentUserId, token],
+  );
 
-    setState((current) => ({
-      ...current,
-      comments: { ...current.comments, [postId]: [...(current.comments[postId] ?? []), comment] },
-    }));
-  }
+  const addPost = useCallback(
+    async ({ text, file, poll, achievement, type = "Post", communityId = null, branchId = null, tags = [] }) => {
+      if (file) {
+        throw new ApiError({
+          status: 400,
+          code: "unsupportedFeature",
+          message: "studyApp.composer.attachmentUnsupported",
+        });
+      }
 
-  // حذف تعليقي مع الردود التي تحته
-  function deleteComment(postId, commentId) {
-    setState((current) => ({
-      ...current,
-      comments: {
-        ...current.comments,
-        [postId]: (current.comments[postId] ?? []).filter(
-          (comment) => comment.id !== commentId && comment.parentId !== commentId
+      if (Array.isArray(poll) && poll.length > 0) {
+        throw new ApiError({
+          status: 400,
+          code: "unsupportedFeature",
+          message: "studyApp.composer.pollUnsupported",
+        });
+      }
+
+      if (section === "Community" && !isGuid(communityId)) {
+        throw new ApiError({
+          status: 400,
+          code: "badRequest",
+          message: "studyApp.composer.communityRequired",
+        });
+      }
+
+      const mergedTags = extractHashtags(text, tags);
+      const created = await createPostRequest(
+        {
+          section,
+          type: toBackendType(type),
+          communityId: section === "Community" ? communityId : null,
+          branchId: section === "Community" && isGuid(branchId) ? branchId : null,
+          text,
+          tags: mergedTags,
+          achievementMinutes: achievement?.minutes ?? null,
+          achievementTask: achievement?.task ?? null,
+          achievementStreak: achievement?.streak ?? null,
+        },
+        { token },
+      );
+
+      setRawPosts((current) => mergeUniqueById(current, [created], { prepend: true }));
+      return created;
+    },
+    [section, token],
+  );
+
+  const editPost = useCallback(
+    async (postId, text) => {
+      const updated = await updatePostRequest(
+        postId,
+        { text, tags: extractHashtags(text) },
+        { token },
+      );
+      setRawPosts((current) => current.map((item) => (item.id === postId ? updated : item)));
+      return updated;
+    },
+    [token],
+  );
+
+  const deletePost = useCallback(
+    async (postId) => {
+      await deletePostRequest(postId, { token });
+      setRawPosts((current) => current.filter((item) => item.id !== postId));
+      setSavedRawPosts((current) => current.filter((item) => item.postId !== postId));
+      setCommentsByPost((current) => {
+        if (!current[postId]) return current;
+        const next = { ...current };
+        delete next[postId];
+        return next;
+      });
+    },
+    [token],
+  );
+
+  const toggleLike = useCallback(
+    async (postId) => {
+      const result = await togglePostLikeRequest(postId, { token });
+      setLikedPostIds((prev) => {
+        const next = new Set(prev);
+        if (result.isLiked) next.add(postId);
+        else next.delete(postId);
+        return next;
+      });
+      setRawPosts((current) =>
+        current.map((item) => (item.id === postId ? { ...item, likeCount: result.likeCount } : item)),
+      );
+      setSavedRawPosts((current) =>
+        current.map((item) => (item.postId === postId ? { ...item, likeCount: result.likeCount } : item)),
+      );
+      return result;
+    },
+    [token],
+  );
+
+  const toggleSave = useCallback(
+    async (postId) => {
+      const result = await togglePostSaveRequest(postId, { token });
+      setSavedPostIds((prev) => {
+        const next = new Set(prev);
+        if (result.isSaved) next.add(postId);
+        else next.delete(postId);
+        return next;
+      });
+      setRawPosts((current) =>
+        current.map((item) => (item.id === postId ? { ...item, saveCount: result.saveCount } : item)),
+      );
+      if (!result.isSaved) {
+        setSavedRawPosts((current) => current.filter((item) => item.postId !== postId));
+      } else {
+        getSavedPostsRequest({ page: 1, pageSize: 50 }, { token })
+          .then((res) => {
+            if (res?.items) setSavedRawPosts(res.items);
+          })
+          .catch(() => {});
+      }
+      return result;
+    },
+    [token],
+  );
+
+  const addComment = useCallback(
+    async (postId, text, reply) => {
+      const created = await addCommentRequest(
+        postId,
+        {
+          text,
+          parentCommentId: reply?.parentId ?? null,
+          replyToHandle: reply?.handle ?? null,
+        },
+        { token },
+      );
+
+      setCommentsByPost((current) => ({
+        ...current,
+        [postId]: [...(current[postId] ?? []), created],
+      }));
+      setRawPosts((current) =>
+        current.map((item) =>
+          item.id === postId ? { ...item, commentCount: (item.commentCount ?? 0) + 1 } : item,
         ),
-      },
-    }));
-  }
+      );
+      return created;
+    },
+    [token],
+  );
 
-  function toggleCommentLike(commentId) {
-    setState((current) => ({ ...current, likedComments: toggleItem(current.likedComments, commentId) }));
-  }
+  const editComment = useCallback(
+    async (postId, commentId, text) => {
+      const updated = await updateCommentRequest(commentId, { text }, { token });
+      setCommentsByPost((current) => ({
+        ...current,
+        [postId]: (current[postId] ?? []).map((c) => (c.id === commentId ? updated : c)),
+      }));
+      return updated;
+    },
+    [token],
+  );
 
-  // كل مستخدم يبلّغ مرة واحدة فقط على التعليق
-  function reportComment(commentId) {
-    setState((current) =>
-      current.reportedComments.includes(commentId)
-        ? current
-        : { ...current, reportedComments: [...current.reportedComments, commentId] }
-    );
-  }
+  const deleteComment = useCallback(
+    async (postId, commentId) => {
+      await deleteCommentRequest(commentId, { token });
+      setCommentsByPost((current) => {
+        const existing = current[postId] ?? [];
+        const removedCount = existing.filter((c) => c.id === commentId || c.parentCommentId === commentId).length;
+        setRawPosts((posts) =>
+          posts.map((p) =>
+            p.id === postId ? { ...p, commentCount: Math.max(0, (p.commentCount ?? removedCount) - removedCount) } : p,
+          ),
+        );
+        return {
+          ...current,
+          [postId]: existing.filter((c) => c.id !== commentId && c.parentCommentId !== commentId),
+        };
+      });
+    },
+    [token],
+  );
+
+  const toggleCommentLike = useCallback(
+    async (commentId) => {
+      const result = await toggleCommentLikeRequest(commentId, { token });
+      setLikedCommentIds((prev) => {
+        const next = new Set(prev);
+        if (result.isLiked) next.add(commentId);
+        else next.delete(commentId);
+        return next;
+      });
+      setCommentsByPost((current) => {
+        const next = {};
+        for (const [postId, list] of Object.entries(current)) {
+          next[postId] = list.map((c) => (c.id === commentId ? { ...c, likeCount: result.likeCount } : c));
+        }
+        return next;
+      });
+      return result;
+    },
+    [token],
+  );
+
+  const vote = useCallback(
+    async (postId, optionId) => {
+      let poll = pollByPostRef.current[postId];
+      if (!poll) {
+        poll = await getPostPollRequest(postId, { token });
+      }
+      const updatedPoll = await votePollRequest(poll.pollId, { optionId }, { token });
+      setPollByPost((current) => ({ ...current, [postId]: updatedPoll }));
+      return updatedPoll;
+    },
+    [token],
+  );
+
+  const retractVote = useCallback(
+    async (postId) => {
+      const poll = pollByPostRef.current[postId];
+      if (!poll?.pollId) return null;
+      await retractPollVoteRequest(poll.pollId, { token });
+      const refreshed = await getPostPollRequest(postId, { token });
+      setPollByPost((current) => ({ ...current, [postId]: refreshed }));
+      return refreshed;
+    },
+    [token],
+  );
+
+  const posts = useMemo(
+    () =>
+      rawPosts.map((dto) =>
+        mapPostResponse(dto, {
+          currentUserId,
+          likedPostIds,
+          savedPostIds,
+          commentsByPost,
+          pollByPost,
+          likedCommentIds,
+        }),
+      ),
+    [rawPosts, currentUserId, likedPostIds, savedPostIds, commentsByPost, pollByPost, likedCommentIds],
+  );
+
+  const savedPosts = useMemo(
+    () =>
+      savedRawPosts.map((dto) =>
+        mapPostResponse(dto, {
+          currentUserId,
+          likedPostIds,
+          savedPostIds,
+          commentsByPost,
+          pollByPost,
+          likedCommentIds,
+        }),
+      ),
+    [savedRawPosts, currentUserId, likedPostIds, savedPostIds, commentsByPost, pollByPost, likedCommentIds],
+  );
 
   return {
     posts,
+    savedPosts,
+    query,
+    setQuery,
+    isLoading,
+    isLoadingMore,
+    hasNextPage: pageInfo.hasNextPage,
+    error,
+    commentLoading,
+    commentErrors,
+    reload,
+    loadMore,
+    loadPost,
+    loadComments,
     addPost,
-    receiveLike,
     editPost,
-    updatePost,
     deletePost,
     toggleLike,
     toggleSave,
-    vote,
-    report,
     addComment,
+    editComment,
     deleteComment,
     toggleCommentLike,
-    reportComment,
+    vote,
+    retractVote,
   };
 }

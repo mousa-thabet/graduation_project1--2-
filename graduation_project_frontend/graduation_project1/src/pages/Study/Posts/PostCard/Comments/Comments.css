@@ -250,6 +250,35 @@
   color: var(--color-on-primary);
 }
 
+.comments__status {
+  margin: 0;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.comments__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.comments__retry {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 [dir="rtl"] .comments__form button svg {
   transform: scaleX(-1);
 }

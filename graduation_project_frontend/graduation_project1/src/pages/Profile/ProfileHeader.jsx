@@ -62,8 +62,11 @@ function ProfileHeader({ person, isMe, counts, isFollowed, onToggleFollow, onEdi
   const menuRef = useRef(null);
   const studyTime = useStudyTime(person.studyMinutes);
 
-  const joined = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(person.joinedAt);
-  const basePath = `/profile/${person.handle}`;
+  const joined = Number.isFinite(person.joinedAt)
+    ? new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(person.joinedAt)
+    : "";
+  const profileIdentifier = isMe ? person.handle : person.id || person.handle;
+  const basePath = `/profile/${profileIdentifier}`;
 
   // إغلاق القائمة عند الضغط خارجها
   useEffect(() => {
@@ -87,8 +90,9 @@ function ProfileHeader({ person, isMe, counts, isFollowed, onToggleFollow, onEdi
 
   function copyLink() {
     setIsMenuOpen(false);
+    const sharePath = isMe ? profilePath(person.handle) : `/profile/${person.id || person.handle}`;
     navigator.clipboard
-      .writeText(`${window.location.origin}${profilePath(person.handle)}`)
+      .writeText(`${window.location.origin}${sharePath}`)
       .then(() => setToast(t("studyApp.profile.linkCopied")))
       .catch(() => setToast(t("studyApp.post.copyFailed")));
   }

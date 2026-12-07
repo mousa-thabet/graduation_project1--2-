@@ -9,10 +9,14 @@ import StreamCard from "../Study/Streams/StreamCard/StreamCard.jsx";
 import ProfileHeader from "./ProfileHeader.jsx";
 import EditProfileDialog from "./EditProfileDialog.jsx";
 import { CURRENT_USER } from "../../data/currentUser.js";
-import { findPersonByHandle } from "../../data/studyPeople.js";
+import { resolveMediaContentUrl } from "../../api/media.js";
+import { translateProfileMessage } from "../../api/profileErrors.js";
 import { getFollowersList, getFollowingList } from "../../utils/people.js";
 import { formatTimeAgo } from "../../utils/format.js";
 import { useNow } from "../../hooks/useNow.js";
+import { usePublicProfile } from "../../hooks/usePublicProfile.js";
+import { useAuthorPosts } from "../../hooks/useServerCommunities.js";
+import { mapPostResponse } from "../../hooks/useStudyPosts.js";
 import { useScrollTabs } from "../../hooks/useScrollTabs.js";
 import "./Profile.css";
 
@@ -47,9 +51,19 @@ function ProfileView({ person, isMe }) {
   const tabsScroll = useScrollTabs(tab, tabs.length);
   const listArgs = { isMe, person, me: profile.me, myFollowing: following };
 
-  // منشوراته، والمثبّت أولًا
+  // منشوراته من الخادم، والمثبّت أولًا
+  const remoteAuthor = useAuthorPosts(person.id, "Study");
   const pinnedId = isMe ? profile.profile.pinnedPostId : person.pinnedPostId;
-  const authorPosts = feed.posts.filter((post) => post.author.id === person.id);
+  const feedAuthorPosts = feed.posts.filter((post) => post.author.id === person.id);
+  const mergedAuthorMap = new Map(feedAuthorPosts.map((post) => [post.id, post]));
+  for (const dto of remoteAuthor.items) {
+    if (!mergedAuthorMap.has(dto.id)) {
+      const mapped = mapPostResponse(dto, { currentUserId: profile.me.id });
+      if (isMe) mapped.author = { ...mapped.author, ...profile.me };
+      mergedAuthorMap.set(dto.id, mapped);
+    }
+  }
+  const authorPosts = Array.from(mergedAuthorMap.values()).sort((a, b) => b.createdAt - a.createdAt);
   const pinnedPost = authorPosts.find((post) => post.id === pinnedId);
   const posts = pinnedPost ? [pinnedPost, ...authorPosts.filter((post) => post !== pinnedPost)] : authorPosts;
 
@@ -242,8 +256,8 @@ function ProfileView({ person, isMe }) {
           profile={profile.profile}
           avatar={profile.me.avatar}
           cover={profile.cover}
-          onSave={(changes) => {
-            profile.updateProfile(changes);
+          onSave={async (changes) => {
+            await profile.updateProfile(changes);
             setIsEditing(false);
           }}
           onClose={() => setIsEditing(false)}
@@ -253,15 +267,78 @@ function ProfileView({ person, isMe }) {
   );
 }
 
+function mapPublicStudyPerson(data) {
+  if (!data) return null;
+  const study = data.studyProfile;
+  const joinedRaw = study?.joinedAtUtc ?? data.createdAtUtc;
+  const joinedMs = joinedRaw ? Date.parse(joinedRaw) : Date.now();
+
+  return {
+    id: data.userId,
+    handle: data.userName,
+    name: data.displayName || data.userName,
+    avatar: resolveMediaContentUrl(data.avatarUrl),
+    bio: study?.bio ?? "",
+    university: study?.university ?? "",
+    location: study?.location ?? "",
+    website: study?.website ?? "",
+    joinedAt: Number.isFinite(joinedMs) ? joinedMs : Date.now(),
+    cover: resolveMediaContentUrl(study?.coverUrl),
+    pinnedPostId: study?.pinnedPostId ?? null,
+    verified: false,
+    followsMe: false,
+    studyMinutes: 0,
+    streak: 0,
+  };
+}
+
 /**
- * صفحة الحساب (مثل X): /profile لحسابي، و /profile/اسم_المستخدم لأي شخص.
+ * صفحة الحساب (مثل X): /profile لحسابي، و /profile/{userId} للملف العام.
  */
 function Profile() {
   const { t } = useTranslation();
   const { handle } = useParams();
   const { profile, session } = useOutletContext();
 
-  const isMe = !handle || handle === CURRENT_USER.handle;
+  const isMe =
+    !handle ||
+    handle === profile.me.handle ||
+    (profile.me.id && handle === profile.me.id) ||
+    handle === CURRENT_USER.handle;
+
+  const publicProfile = usePublicProfile(handle, { enabled: !isMe });
+
+  const isLoading = isMe ? profile.isLoading && !profile.hasLoaded : publicProfile.isLoading;
+  if (isLoading) {
+    return (
+      <>
+        <StudyHeader title={t("studyApp.nav.profile")} backTo={isMe ? undefined : "/study"} />
+        <EmptyState icon="user" title={t("studyApp.profile.loading")} />
+      </>
+    );
+  }
+
+  const activeError = isMe ? (!profile.hasLoaded ? profile.error : null) : publicProfile.error;
+  if (activeError) {
+    return (
+      <>
+        <StudyHeader title={t("studyApp.nav.profile")} backTo={isMe ? undefined : "/study"} />
+        <EmptyState
+          icon="userX"
+          title={t("studyApp.profile.loadError")}
+          text={translateProfileMessage(t, activeError.formError)}
+        >
+          <button
+            type="button"
+            className="profile__button"
+            onClick={isMe ? profile.reload : publicProfile.reload}
+          >
+            {t("studyApp.profile.retry")}
+          </button>
+        </EmptyState>
+      </>
+    );
+  }
 
   // أنا بنفس شكل بيانات باقي الأشخاص (الإحصائيات من جلستي)
   const person = isMe
@@ -274,9 +351,9 @@ function Profile() {
         studyMinutes: session.stats.totalMinutes,
         streak: session.stats.streak,
       }
-    : findPersonByHandle(handle);
+    : mapPublicStudyPerson(publicProfile.data);
 
-  if (!person) {
+  if (!person || (!isMe && publicProfile.isNotFound)) {
     return (
       <>
         <StudyHeader title={t("studyApp.nav.profile")} backTo="/study" />
@@ -286,7 +363,7 @@ function Profile() {
   }
 
   // key: صفحة جديدة (تبويب "المنشورات") عند الانتقال من حساب لآخر
-  return <ProfileView key={person.handle} person={person} isMe={isMe} />;
+  return <ProfileView key={person.id || person.handle} person={person} isMe={isMe} />;
 }
 
 export default Profile;

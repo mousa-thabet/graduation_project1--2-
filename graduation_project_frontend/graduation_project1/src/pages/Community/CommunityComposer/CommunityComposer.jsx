@@ -5,7 +5,9 @@ import Icon from "../../../components/Icon/Icon.jsx";
 import CommunityIcon from "../../../components/CommunityIcon/CommunityIcon.jsx";
 import Avatar from "../../../components/Avatar/Avatar.jsx";
 import Composer from "../../Study/Posts/Composer/Composer.jsx";
-import { GENERAL_ID, findCommunity, localName } from "../../../data/communities.js";
+import { isGuid } from "../../../api/media.js";
+import { findCommunity, localName } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
 import { getCommunityPeople } from "../../../utils/communitySearch.js";
 import GoLiveDialog from "../../Study/Streams/GoLiveDialog/GoLiveDialog.jsx";
 import { livePath, setHostStream } from "../CommunityLive/liveUtils.js";
@@ -71,7 +73,6 @@ function CommunityComposer({
   feed,
   me,
   composerRef,
-  myCommunities = [],
   defaultType = "post",
   defaultCommunityId,
   defaultBranchId = "",
@@ -80,24 +81,20 @@ function CommunityComposer({
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { drafts, memberships, moderation } = useOutletContext();
+  const { drafts, moderation } = useOutletContext();
   const language = i18n.resolvedLanguage;
+  const serverCommunities = useServerCommunities();
 
-  // النشر فقط في المجتمعات اللي انضممت لها (وإن ما في ولا وحد: العام)
-  const places = myCommunities.length > 0 ? myCommunities : [findCommunity(GENERAL_ID)];
-  // فروع المجتمع اللي انضممت لها فقط
-  const joinedBranchesOf = (id) =>
-    findCommunity(id).branches.filter((item) => memberships.isBranchJoined(id, item.id));
-
-  // المسودة (إن وُجدت) تحدد القيم المبدئية، بشرط تكون من مجتمعاتي وفروعي
-  const wantedCommunity = draft?.communityId ?? defaultCommunityId;
-  const startCommunity = places.some((item) => item.id === wantedCommunity) ? wantedCommunity : places[0].id;
-  const wantedBranch = draft?.branchId ?? defaultBranchId;
-  const startBranch = joinedBranchesOf(startCommunity).some((item) => item.id === wantedBranch) ? wantedBranch : "";
+  const places = serverCommunities.communities;
+  const startCommunity =
+    places.find((item) => item.id === (draft?.communityId ?? defaultCommunityId))?.id ??
+    places.find((item) => item.isGeneral)?.id ??
+    places[0]?.id ??
+    "";
 
   const [type, setType] = useState(draft?.type ?? defaultType);
-  const [communityId, setCommunityId] = useState(startCommunity);
-  const [branchId, setBranchId] = useState(startBranch);
+  const [selectedCommunityId, setSelectedCommunityId] = useState("");
+  const [branchId, setBranchId] = useState(draft?.branchId ?? defaultBranchId ?? "");
   // وسوم الأدوات: انشالت خانتها، بس منحافظ على وسوم المسودة القديمة إن وُجدت
   const tags = draft?.tags ?? [];
   const [toast, setToast] = useState(null);
@@ -106,11 +103,18 @@ function CommunityComposer({
   // Composer يحتاج ref دائمًا: إن لم تُرسل الصفحة ref نستخدم واحدًا خاصًا
   const ownRef = useRef(null);
 
-  const community = findCommunity(communityId);
-  const branchOptions = joinedBranchesOf(communityId);
+  const communityId = selectedCommunityId || startCommunity;
+  const selectedCommunity = places.find((item) => item.id === communityId);
+  const communityColor = selectedCommunity?.color ?? findCommunity("general")?.color ?? "var(--color-primary)";
+  const branchOptions = communityId ? serverCommunities.branchesByCommunity[communityId] ?? [] : [];
+
+  useEffect(() => {
+    if (!communityId || !isGuid(communityId)) return;
+    serverCommunities.loadBranches(communityId).catch(() => {});
+  }, [communityId, serverCommunities]);
 
   function handleCommunityChange(event) {
-    setCommunityId(event.target.value);
+    setSelectedCommunityId(event.target.value);
     setBranchId("");
   }
 
@@ -122,8 +126,14 @@ function CommunityComposer({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  function handlePost(data) {
-    feed.addPost({ ...data, type, communityId, branchId: branchId || null, tags });
+  async function handlePost(data) {
+    await feed.addPost({
+      ...data,
+      type,
+      communityId: communityId || null,
+      branchId: branchId || null,
+      tags,
+    });
     // النشر من مسودة يحذفها
     if (draft) drafts.deleteDraft(draft.id);
     onDraftDone?.();
@@ -136,15 +146,16 @@ function CommunityComposer({
   }
 
   // بدء بث: منشور من نوع "live"، والكاميرا والمايك بينتقلوا للغرفة، ثم فتح غرفته
-  function handleStartLive({ title, thumbnail, isRecorded, stream }) {
-    const postId = feed.addPost({
+  async function handleStartLive({ title, thumbnail, isRecorded, stream }) {
+    const created = await feed.addPost({
       text: title,
       type: "live",
-      communityId,
+      communityId: communityId || null,
       branchId: branchId || null,
       tags,
       live: { status: "live", startedAt: Date.now(), thumbnail, isRecorded },
     });
+    const postId = created?.id ?? created;
     setHostStream(postId, stream ?? new MediaStream());
     setIsGoingLive(false);
     navigate(livePath(postId));
@@ -161,7 +172,7 @@ function CommunityComposer({
   if (moderation?.isAdmin) return null;
 
   return (
-    <section className={`community-composer community-composer--${type}`} style={{ "--track": community.color }}>
+    <section className={`community-composer community-composer--${type}`} style={{ "--track": communityColor }}>
       <div className="community-composer__bar">
         {/* نوع المنشور: منشور، سؤال، أو بث */}
         <div className="composer-type" role="group" aria-label={t("community.composer.type")}>
@@ -183,11 +194,15 @@ function CommunityComposer({
         <label className="composer-place">
           <span className="composer-place__dot" aria-hidden="true" />
           <select value={communityId} aria-label={t("community.composer.community")} onChange={handleCommunityChange}>
-            {places.map((item) => (
-              <option key={item.id} value={item.id}>
-                {localName(item, language)}
-              </option>
-            ))}
+            {places.length === 0 ? (
+              <option value="">{t("community.composer.noBranch")}</option>
+            ) : (
+              places.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nameAr || item.nameEn ? (language?.startsWith("ar") ? item.nameAr : item.nameEn) : localName(item, language)}
+                </option>
+              ))
+            )}
           </select>
         </label>
 
@@ -201,7 +216,7 @@ function CommunityComposer({
             <option value="">{t("community.composer.noBranch")}</option>
             {branchOptions.map((item) => (
               <option key={item.id} value={item.id}>
-                {localName(item, language)}
+                {item.nameAr || item.nameEn ? (language?.startsWith("ar") ? item.nameAr : item.nameEn) : localName(item, language)}
               </option>
             ))}
           </select>

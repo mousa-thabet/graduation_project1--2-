@@ -17,13 +17,21 @@ export function extractAuthErrors(err, { isLogin = false, isForgotPassword = fal
     return { formError: "errors.networkError", fieldErrors: {} };
   }
 
+  if (err.status === 404 || err.code === "notFound") {
+    return {
+      formError: err.message && err.message !== "HTTP 404" ? err.message : "errors.notFound",
+      fieldErrors: {},
+    };
+  }
+
   if (err.status === 429 || err.code === "rateLimited") {
     return { formError: "errors.rateLimited", fieldErrors: {} };
   }
 
-  if (isForgotPassword && err.status === 503) {
+  if (err.status === 503 || err.code === "serviceUnavailable") {
+    const fallbackKey = isForgotPassword ? "errors.emailServiceUnavailable" : "errors.serviceUnavailable";
     return {
-      formError: err.message || "errors.emailServiceUnavailable",
+      formError: err.message && err.message !== "HTTP 503" ? err.message : fallbackKey,
       fieldErrors: {},
     };
   }

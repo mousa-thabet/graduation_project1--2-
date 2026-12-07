@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { extractPostError, translatePostMessage } from "../../../../../api/postErrors.js";
 import Icon from "../../../../../components/Icon/Icon.jsx";
 import Avatar from "../../../../../components/Avatar/Avatar.jsx";
 import { UserBadges } from "../../../../../components/UserBadge/UserBadge.jsx";
@@ -10,14 +11,18 @@ import { formatCount, formatTimeAgo } from "../../../../../utils/format.js";
 import "./Comments.css";
 
 /**
- * تعليق واحد: الكاتب (رابط لحسابه) وشاراته، النص، والأزرار (إعجاب، رد، إبلاغ أو حذف).
+ * تعليق واحد: الكاتب (رابط لحسابه) وشاراته، النص، والأزرار (إعجاب، رد، تعديل، حذف).
  */
-function Comment({ comment, isReply, onLike, onReply, onReport, onDelete }) {
+function Comment({ comment, isReply, onLike, onReply, onReport, onEdit, onDelete }) {
   const { t, i18n } = useTranslation();
   // رابط حساب الكاتب داخل القسم المفتوح (ادرس معي أو التواصل)
   const profilePath = useProfilePath();
   const language = i18n.resolvedLanguage;
   const [showAnyway, setShowAnyway] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState(comment.text);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   // التعليق المخفي بسبب البلاغات
   if (comment.reports >= REPORT_LIMIT && !showAnyway) {
@@ -32,20 +37,42 @@ function Comment({ comment, isReply, onLike, onReply, onReport, onDelete }) {
     );
   }
 
+  const authorRouteId = comment.isMine
+    ? comment.author.handle
+    : comment.author.id || comment.author.handle;
+
+  async function handleSaveEdit(event) {
+    event.preventDefault();
+    const trimmed = editText.trim();
+    if (!trimmed || trimmed === comment.text || isSavingEdit) return;
+
+    setIsSavingEdit(true);
+    setActionError("");
+    try {
+      await onEdit?.(comment.id, trimmed);
+      setIsEditing(false);
+    } catch (err) {
+      setActionError(extractPostError(err).formError);
+    } finally {
+      setIsSavingEdit(false);
+    }
+  }
+
   return (
     <div className={`comment ${isReply ? "is-reply" : ""}`}>
-      <Link to={profilePath(comment.author.handle)} className="comment__avatar" tabIndex={-1} aria-hidden="true">
+      <Link to={profilePath(authorRouteId)} className="comment__avatar" tabIndex={-1} aria-hidden="true">
         <Avatar person={comment.author} />
       </Link>
 
       <div className="comment__main">
         <div className="comment__body">
           <span className="comment__head">
-            <Link to={profilePath(comment.author.handle)} className="comment__name">
+            <Link to={profilePath(authorRouteId)} className="comment__name">
               <strong dir="auto">{comment.author.name}</strong>
             </Link>{" "}
             <UserBadges badges={comment.author.badges} size={14} handle={comment.author.handle} />{" "}
             · {formatTimeAgo(comment.createdAt, language)}
+            {comment.editedAt && ` · ${t("studyApp.post.edited")}`}
           </span>
           {/* اسم الشخص الذي نرد عليه */}
           {comment.replyTo && (
@@ -56,7 +83,48 @@ function Comment({ comment, isReply, onLike, onReply, onReport, onDelete }) {
               </Link>
             </span>
           )}
-          <p>{comment.text}</p>
+          {isEditing ? (
+            <form className="post__edit" onSubmit={handleSaveEdit}>
+              <input
+                type="text"
+                value={editText}
+                maxLength={200}
+                autoFocus
+                onChange={(event) => {
+                  setEditText(event.target.value);
+                  setActionError("");
+                }}
+              />
+              <div className="post__edit-bar">
+                <button
+                  type="button"
+                  className="post__edit-cancel"
+                  disabled={isSavingEdit}
+                  onClick={() => {
+                    setEditText(comment.text);
+                    setIsEditing(false);
+                    setActionError("");
+                  }}
+                >
+                  {t("studyApp.comments.cancel")}
+                </button>
+                <button
+                  type="submit"
+                  className="post__edit-save"
+                  disabled={isSavingEdit || !editText.trim() || editText.trim() === comment.text}
+                >
+                  {t("studyApp.comments.save")}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p>{comment.text}</p>
+          )}
+          {actionError && (
+            <p className="comments__status" role="alert">
+              {translatePostMessage(t, actionError)}
+            </p>
+          )}
         </div>
 
         <div className="comment__actions">
@@ -76,18 +144,35 @@ function Comment({ comment, isReply, onLike, onReply, onReport, onDelete }) {
           </button>
 
           {comment.isMine ? (
-            <button type="button" className="comment__action is-danger" onClick={() => onDelete(comment.id)}>
-              {t("studyApp.comments.delete")}
-            </button>
+            <>
+              {onEdit && (
+                <button
+                  type="button"
+                  className="comment__action"
+                  onClick={() => {
+                    setEditText(comment.text);
+                    setIsEditing((v) => !v);
+                    setActionError("");
+                  }}
+                >
+                  {t("studyApp.comments.edit")}
+                </button>
+              )}
+              <button type="button" className="comment__action is-danger" onClick={() => onDelete(comment.id)}>
+                {t("studyApp.comments.delete")}
+              </button>
+            </>
           ) : (
-            <button
-              type="button"
-              className="comment__action"
-              disabled={comment.isReported}
-              onClick={() => onReport(comment.id)}
-            >
-              {comment.isReported ? t("studyApp.comments.reported") : t("studyApp.comments.report")}
-            </button>
+            onReport && (
+              <button
+                type="button"
+                className="comment__action"
+                disabled={comment.isReported}
+                onClick={() => onReport(comment.id)}
+              >
+                {comment.isReported ? t("studyApp.comments.reported") : t("studyApp.comments.report")}
+              </button>
+            )
           )}
         </div>
       </div>
@@ -99,10 +184,22 @@ function Comment({ comment, isReply, onLike, onReply, onReport, onDelete }) {
  * قائمة التعليقات مع الردود (مستوى واحد تحت كل تعليق) ونموذج الكتابة.
  * onSubmit(text, reply): reply = { parentId, handle } عند الرد
  */
-function Comments({ comments, onSubmit, onLike, onReport, onDelete }) {
+function Comments({
+  comments,
+  isLoadingComments = false,
+  commentError = null,
+  onRetryComments,
+  onSubmit,
+  onLike,
+  onReport,
+  onEdit,
+  onDelete,
+}) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [replyTarget, setReplyTarget] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const inputRef = useRef(null);
 
   const topLevel = comments.filter((comment) => !comment.parentId);
@@ -114,19 +211,44 @@ function Comments({ comments, onSubmit, onLike, onReport, onDelete }) {
     inputRef.current.focus();
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (text.trim() === "") return;
+    if (text.trim() === "" || isSubmitting) return;
 
-    onSubmit(text.trim(), replyTarget);
-    setText("");
-    setReplyTarget(null);
+    setIsSubmitting(true);
+    setSubmitError("");
+    try {
+      await onSubmit(text.trim(), replyTarget);
+      setText("");
+      setReplyTarget(null);
+    } catch (err) {
+      setSubmitError(extractPostError(err).formError);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
-  const commentProps = { onLike, onReply: handleReply, onReport, onDelete };
+  const commentProps = { onLike, onReply: handleReply, onReport, onEdit, onDelete };
 
   return (
     <div className="comments">
+      {isLoadingComments && topLevel.length === 0 && (
+        <p className="comments__status" role="status">
+          {t("studyApp.comments.loading")}
+        </p>
+      )}
+
+      {commentError && (
+        <div className="comments__error" role="alert">
+          <span>{translatePostMessage(t, commentError.formError)}</span>
+          {onRetryComments && (
+            <button type="button" className="comments__retry" onClick={onRetryComments}>
+              {t("studyApp.profile.retry")}
+            </button>
+          )}
+        </div>
+      )}
+
       {topLevel.map((comment) => (
         <div key={comment.id} className="comments__thread">
           <Comment comment={comment} {...commentProps} />
@@ -149,6 +271,12 @@ function Comments({ comments, onSubmit, onLike, onReport, onDelete }) {
         </div>
       )}
 
+      {submitError && (
+        <p className="comments__error" role="alert">
+          {translatePostMessage(t, submitError)}
+        </p>
+      )}
+
       <form className="comments__form" onSubmit={handleSubmit}>
         <input
           ref={inputRef}
@@ -157,9 +285,12 @@ function Comments({ comments, onSubmit, onLike, onReport, onDelete }) {
           maxLength={200}
           placeholder={t(replyTarget ? "studyApp.comments.replyPlaceholder" : "studyApp.post.commentPlaceholder")}
           aria-label={t("studyApp.post.commentPlaceholder")}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setSubmitError("");
+          }}
         />
-        <button type="submit" aria-label={t("studyApp.post.send")} disabled={text.trim() === ""}>
+        <button type="submit" aria-label={t("studyApp.post.send")} disabled={text.trim() === "" || isSubmitting}>
           <Icon name="send" size={18} />
         </button>
       </form>

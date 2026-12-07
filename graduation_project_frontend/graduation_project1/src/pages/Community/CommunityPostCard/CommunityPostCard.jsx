@@ -20,10 +20,17 @@ const tagPath = (tag) => searchPath(`#${tag}`);
 export function PostOrigin({ post }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
-  const community = findCommunity(post.communityId);
-  const branch = findBranch(post.communityId, post.branchId);
+  const staticCommunity = findCommunity(post.communityId);
+  const staticBranch = findBranch(post.communityId, post.branchId);
+  const communityLabel = language?.startsWith("ar")
+    ? post.communityNameAr || post.communityNameEn
+    : post.communityNameEn || post.communityNameAr;
+  const branchLabel = language?.startsWith("ar")
+    ? post.branchNameAr || post.branchNameEn
+    : post.branchNameEn || post.branchNameAr;
 
-  if (!community) return null;
+  const hasCommunity = Boolean(communityLabel || staticCommunity);
+  if (!hasCommunity) return null;
 
   return (
     <div className="post-origin">
@@ -46,17 +53,17 @@ export function PostOrigin({ post }) {
         </span>
       )}
 
-      <Link to={communityPath(community.id)} className="post-origin__community">
-        {localName(community, language)}
+      <Link to={communityPath(post.communityId)} className="post-origin__community">
+        {communityLabel || localName(staticCommunity, language)}
       </Link>
 
-      {branch && (
+      {(branchLabel || staticBranch) && (
         <>
           <span className="post-origin__separator" aria-hidden="true">
             ›
           </span>
-          <Link to={communityPath(community.id, branch.id)} className="post-origin__branch">
-            {localName(branch, language)}
+          <Link to={communityPath(post.communityId, post.branchId)} className="post-origin__branch">
+            {branchLabel || localName(staticBranch, language)}
           </Link>
         </>
       )}
@@ -90,10 +97,11 @@ function LiveBanner({ post }) {
     );
   }
 
+  const elapsed = endedAt && startedAt ? Math.max(0, endedAt - startedAt) : 0;
   return (
     <p className="live-banner">
       <Icon name="radio" size={16} />
-      {t("community.live.endedAfter", { duration: formatDuration(endedAt - startedAt) })}
+      {t("community.live.endedAfter", { duration: formatDuration(elapsed) })}
       {!post.media && ` · ${t("community.live.noRecording")}`}
     </p>
   );

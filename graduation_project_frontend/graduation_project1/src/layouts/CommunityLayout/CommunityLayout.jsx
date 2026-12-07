@@ -31,11 +31,8 @@ import { useAdminSession } from "../../hooks/useAdmin.js";
 import { postTitle, useModeration } from "../../hooks/useModeration.js";
 import { usePlacesSync } from "../../hooks/usePlacesSync.js";
 import { useRecentSearches } from "../../hooks/useRecentSearches.js";
-import { COMMUNITY_POSTS } from "../../data/communityPosts.js";
-import { LIVE_POSTS } from "../../data/communityLive.js";
 import { CURRENT_USER } from "../../data/currentUser.js";
 import { communityPath, findCommunity, localName } from "../../data/communities.js";
-import { simulateLike } from "../../utils/simulateServer.js";
 // ستايل ادرس معي: نفس التخطيط والمكونات
 import "../StudyLayout/StudyLayout.css";
 import "./CommunityLayout.css";
@@ -166,9 +163,7 @@ function CommunityLayout() {
   const communityProfile = useCommunityProfile();
   const drafts = useDrafts({ storageKey: "areatk-community-drafts" });
   const recentSearches = useRecentSearches();
-  // نفس كود منشورات ادرس معي، لكن بمنشورات التواصل ومكان حفظ مختلف
-  // (المنشورات التجريبية فيها بث مباشر شغال)
-  const posts = useStudyPosts({ storageKey: "areatk-community-feed", initialPosts: [...LIVE_POSTS, ...COMMUNITY_POSTS] });
+  const posts = useStudyPosts({ section: "Community" });
   // القائمة مفتوحة في هذه الزيارة فقط (location.key جديد مع كل انتقال)، فأي انتقال يغلقها تلقائيًا
   const [menuOpenAt, setMenuOpenAt] = useState(null);
   const isMenuOpen = menuOpenAt === location.key;
@@ -282,23 +277,9 @@ function CommunityLayout() {
     setMenuOpenAt(isMenuOpen ? null : location.key);
   }
 
-  // النشر مع محاكاة السيرفر: بعد ثوانٍ يعجب شخص بالمنشور ويصل إشعار
-  // ترجع رقم المنشور (البث يحتاجه حتى يفتح غرفته)
+  // النشر عبر الخادم الفعلي (بدون محاكاة إعجابات وهمية)
   function addPost(data) {
-    const postId = posts.addPost(data);
-
-    simulateLike((person) => {
-      posts.receiveLike(postId);
-      notifications.receive({
-        type: "like",
-        section: "social",
-        actor: person,
-        postId,
-        link: `${BASE_PATH}/post/${postId}`,
-      });
-    });
-
-    return postId;
+    return posts.addPost(data);
   }
 
   // إشعارات: حدا بتابعه بلّش بث، أو امتحان/دورة جديدة بمجتمعاتي
@@ -331,7 +312,8 @@ function CommunityLayout() {
 
   // منشوراتي وتعليقاتي تظهر باسمي وصورتي وشاراتي الحالية
   const me = { ...profile.me, badges: badges.myBadges };
-  const withMe = (author) => (author.id === CURRENT_USER.id ? me : author);
+  const withMe = (author) =>
+    author.id === CURRENT_USER.id || (me.id && author.id === me.id) ? me : author;
   // محجوب: المنشور نفسه، أو البث (من زر الحجب بغرفة البث)
   const isPostBlocked = (post) =>
     moderation.isBlocked("post", post.id) || (post.type === "live" && moderation.isBlocked("live", post.id));

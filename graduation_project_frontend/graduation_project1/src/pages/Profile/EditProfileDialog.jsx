@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../../components/Icon/Icon.jsx";
+import { validateProfileImageFile } from "../../api/media.js";
+import { extractProfileError, translateProfileMessage } from "../../api/profileErrors.js";
 import "./EditProfileDialog.css";
 
-// أقصى عدد أحرف لكل حقل
-const LIMITS = { name: 50, bio: 160, headline: 60, university: 60, location: 30, website: 100 };
+// أقصى عدد أحرف لكل حقل (مطابق لحدود DTOs في الخادم)
+const LIMITS = { name: 200, bio: 2000, headline: 200, university: 200, location: 200, website: 500 };
 // حقول ادرس معي تحت النبذة (التواصل يرسل حقوله الخاصة)
 const TEXT_FIELDS = ["university", "location", "website"];
-
-// أقصى حجم للصورة: 5 ميغا
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = ".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif";
 
 // "github.com/omar" ← "https://github.com/omar"، والرابط الغلط ← null
 function normalizeUrl(value) {
@@ -52,6 +52,8 @@ function EditProfileDialog({
   // الصور الجديدة: { file, preview } أو null (حذف) أو undefined (بدون تغيير)
   const [images, setImages] = useState({ avatar: undefined, cover: undefined });
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const avatarInputRef = useRef(null);
   const coverInputRef = useRef(null);
   const previewsRef = useRef([]);
@@ -59,12 +61,12 @@ function EditProfileDialog({
   // الإغلاق بزر Escape
   useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !isSaving) onClose();
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, isSaving]);
 
   // حذف روابط المعاينة المؤقتة عند إغلاق النافذة
   useEffect(() => {
@@ -79,6 +81,7 @@ function EditProfileDialog({
   function updateField(name, value) {
     setFields((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: null }));
+    setFormError("");
   }
 
   function pickImage(key, event) {
@@ -86,7 +89,12 @@ function EditProfileDialog({
     event.target.value = "";
     if (!file) return;
 
-    if (!file.type.startsWith("image/") || file.size > MAX_IMAGE_SIZE) {
+    const imageError = validateProfileImageFile(file);
+    if (imageError === "invalidType") {
+      setErrors((current) => ({ ...current, [key]: t("studyApp.profile.form.errors.imageType") }));
+      return;
+    }
+    if (imageError) {
       setErrors((current) => ({ ...current, [key]: t("studyApp.profile.form.errors.image") }));
       return;
     }
@@ -95,10 +103,12 @@ function EditProfileDialog({
     previewsRef.current.push(preview);
     setImages((current) => ({ ...current, [key]: { file, preview } }));
     setErrors((current) => ({ ...current, [key]: null }));
+    setFormError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (isSaving) return;
 
     const name = fields.name.trim();
     const website = textFields.includes("website") ? normalizeUrl(fields.website.trim()) : "";
@@ -120,15 +130,24 @@ function EditProfileDialog({
       textFields.map((field) => [field, field === "website" ? website : fields[field].trim()])
     );
 
-    onSave({
-      fields: { name, bio: fields.bio.trim(), ...extraFields },
-      avatar: toChange(images.avatar),
-      cover: toChange(images.cover),
-    });
+    setIsSaving(true);
+    setFormError("");
+    try {
+      await onSave({
+        fields: { name, bio: fields.bio.trim(), ...extraFields },
+        avatar: toChange(images.avatar),
+        cover: toChange(images.cover),
+      });
+    } catch (err) {
+      const mapped = extractProfileError(err);
+      setErrors((current) => ({ ...current, ...mapped.fieldErrors }));
+      setFormError(mapped.formError || "");
+      setIsSaving(false);
+    }
   }
 
   return (
-    <div className="edit-profile" onClick={onClose}>
+    <div className="edit-profile" onClick={() => !isSaving && onClose()}>
       <form
         className="edit-profile__box"
         role="dialog"
@@ -143,17 +162,23 @@ function EditProfileDialog({
             type="button"
             className="edit-profile__close"
             aria-label={t("studyApp.profile.form.close")}
+            disabled={isSaving}
             onClick={onClose}
           >
             <Icon name="x" size={20} />
           </button>
           <h2 id="edit-profile-title">{t("studyApp.profile.form.title")}</h2>
-          <button type="submit" className="edit-profile__save">
-            {t("studyApp.profile.form.save")}
+          <button type="submit" className="edit-profile__save" disabled={isSaving}>
+            {isSaving ? t("studyApp.profile.saving") : t("studyApp.profile.form.save")}
           </button>
         </header>
 
         <div className="edit-profile__body">
+          {formError && (
+            <p className="edit-profile__error" role="alert">
+              {translateProfileMessage(t, formError)}
+            </p>
+          )}
           {/* الغلاف */}
           <div className={`edit-profile__cover profile__cover ${coverSrc ? "" : "profile__cover--default"}`}>
             {coverSrc && <img src={coverSrc} alt="" />}
@@ -179,7 +204,13 @@ function EditProfileDialog({
                 </button>
               )}
             </div>
-            <input ref={coverInputRef} type="file" accept="image/*" hidden onChange={(event) => pickImage("cover", event)} />
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept={ACCEPTED_IMAGE_TYPES}
+              hidden
+              onChange={(event) => pickImage("cover", event)}
+            />
           </div>
 
           {/* الصورة الشخصية */}
@@ -208,7 +239,7 @@ function EditProfileDialog({
             <input
               ref={avatarInputRef}
               type="file"
-              accept="image/*"
+              accept={ACCEPTED_IMAGE_TYPES}
               hidden
               onChange={(event) => pickImage("avatar", event)}
             />

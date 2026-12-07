@@ -99,7 +99,7 @@ function Experience() {
   const { hash } = useLocation();
   const { me, badges, communityProfile } = useOutletContext();
 
-  const isMe = handle === CURRENT_USER.handle;
+  const isMe = handle === me.handle || (me.id && handle === me.id) || handle === CURRENT_USER.handle;
   const person = isMe ? { ...me, headline: communityProfile.profile.headline } : findCommunityPerson(handle);
   const targetId = hash.slice(1);
 

@@ -7,6 +7,7 @@ import {
 } from "react-router";
 
 import Icon from "../../../components/Icon/Icon.jsx";
+import { translatePostMessage } from "../../../api/postErrors.js";
 import StudyHeader from "../StudyHeader/StudyHeader.jsx";
 import EmptyState from "../EmptyState/EmptyState.jsx";
 import Composer from "./Composer/Composer.jsx";
@@ -22,7 +23,6 @@ function Posts() {
   const { t } = useTranslation();
 
   const {
-    following,
     feed,
     profile,
     drafts,
@@ -40,6 +40,18 @@ function Posts() {
 
   const [toast, setToast] = useState(null);
   const composerRef = useRef(null);
+
+  const { setQuery } = feed;
+
+  useEffect(() => {
+    setQuery?.({
+      mode: tab === "following" ? "following" : "all",
+      type: null,
+      tag: tab === "following" ? null : tag,
+      communityId: null,
+      branchId: null,
+    });
+  }, [tab, tag, setQuery]);
 
   useEffect(() => {
     if (!location.state?.compose) return;
@@ -74,8 +86,8 @@ function Posts() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  function handlePost(data) {
-    feed.addPost(data);
+  async function handlePost(data) {
+    await feed.addPost(data);
 
     if (draft) {
       drafts.deleteDraft(draft.id);
@@ -95,11 +107,7 @@ function Posts() {
   }
 
   const visiblePosts = feed.posts.filter(
-    (post) =>
-      (tab === "forYou" ||
-        following.includes(post.author.id) ||
-        post.isMine) &&
-      (!tag || post.text?.includes(`#${tag}`))
+    (post) => !tag || post.tags?.some((item) => item.toLowerCase() === tag.toLowerCase()) || post.text?.includes(`#${tag}`),
   );
 
   return (
@@ -154,17 +162,42 @@ function Posts() {
         </div>
       )}
 
-      {visiblePosts.length > 0 ? (
-        <div className="feed">
-          {visiblePosts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              actions={feed}
-              onTagClick={setTag}
-            />
-          ))}
-        </div>
+      {feed.isLoading && visiblePosts.length === 0 ? (
+        <EmptyState icon="home" title={t("studyApp.feed.loading")} />
+      ) : feed.error && visiblePosts.length === 0 ? (
+        <EmptyState
+          icon="home"
+          title={t("studyApp.feed.loadError")}
+          text={translatePostMessage(t, feed.error.formError)}
+        >
+          <button type="button" className="search-clear" onClick={feed.reload}>
+            {t("studyApp.profile.retry")}
+          </button>
+        </EmptyState>
+      ) : visiblePosts.length > 0 ? (
+        <>
+          <div className="feed">
+            {visiblePosts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                actions={feed}
+                onTagClick={setTag}
+              />
+            ))}
+          </div>
+
+          {feed.hasNextPage && (
+            <button
+              type="button"
+              className="search-clear"
+              disabled={feed.isLoadingMore}
+              onClick={feed.loadMore}
+            >
+              {feed.isLoadingMore ? t("studyApp.feed.loadingMore") : t("studyApp.feed.loadMore")}
+            </button>
+          )}
+        </>
       ) : (
         <EmptyState
           icon={

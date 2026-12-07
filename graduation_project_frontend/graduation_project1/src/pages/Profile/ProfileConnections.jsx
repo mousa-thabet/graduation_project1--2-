@@ -19,7 +19,7 @@ function ProfileConnections() {
   const { handle, list } = useParams();
   const { profile, following, isFollowing, toggleFollow } = useOutletContext();
 
-  const isMe = handle === CURRENT_USER.handle;
+  const isMe = handle === profile.me.handle || (profile.me.id && handle === profile.me.id) || handle === CURRENT_USER.handle;
   const person = isMe ? { ...profile.profile, ...profile.me } : findPersonByHandle(handle);
 
   if (!person || !LISTS.includes(list)) {

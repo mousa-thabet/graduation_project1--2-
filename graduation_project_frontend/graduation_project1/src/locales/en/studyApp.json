@@ -48,12 +48,20 @@
     "removeMedia": "Remove file",
     "addPoll": "Add a poll",
     "pollPlaceholder": "Ask a question...",
-    "mentionLabel": "People suggestions"
+    "mentionLabel": "People suggestions",
+    "posting": "Posting...",
+    "attachmentUnsupported": "Uploading post attachments directly on post creation is not supported by the server yet.",
+    "pollUnsupported": "Creating polls with new posts is not supported by the server yet.",
+    "communityRequired": "An active server community is required to post in Community."
   },
   "feed": {
     "forYou": "For you",
     "following": "Following",
     "filteredBy": "Posts tagged:",
+    "loading": "Loading posts...",
+    "loadError": "Could not load posts.",
+    "loadMore": "Load more",
+    "loadingMore": "Loading...",
     "emptyTitle": "No posts yet",
     "emptyText": "Be the first to post with this tag.",
     "emptyFollowing": "Nothing from people you follow yet",
@@ -90,6 +98,11 @@
     "replyingTo": "Replying to",
     "replyPlaceholder": "Write your reply...",
     "cancelReply": "Cancel reply",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading comments...",
+    "loadError": "Could not load comments.",
     "report": "Report",
     "reported": "Reported",
     "delete": "Delete",
@@ -461,6 +474,13 @@
     "reported": "Thanks, your report was sent to the admins",
     "notFound": "This account doesn't exist",
     "notFoundText": "The username may be wrong, or the account was deleted.",
+    "loading": "Loading profile...",
+    "loadError": "Could not load profile details.",
+    "retry": "Try again",
+    "saving": "Saving...",
+    "saveError": "Could not save changes. Please try again.",
+    "serviceUnavailable": "Service is currently unavailable. Please try again later.",
+    "unauthorized": "Your session has expired. Please log in again.",
     "privateLikes": "Your likes are visible only to you.",
     "replyOn": "Replying to {{name}}'s post",
     "tabs": {
@@ -521,7 +541,8 @@
       "errors": {
         "name": "Enter your name",
         "website": "That link doesn't look right, try github.com/yourname",
-        "image": "Pick an image smaller than 5 MB"
+        "image": "Pick an image smaller than 5 MB",
+        "imageType": "Choose a JPG, PNG, WebP, or GIF image"
       }
     }
   },
@@ -552,6 +573,14 @@
     "noResults": "No results for \"{{query}}\"",
     "noResultsText": "Try another word, or search a tag like #focus.",
     "clear": "Clear search"
+  },
+  "postsErrors": {
+    "requestFailed": "Could not complete the request.",
+    "unauthorized": "Your session has expired. Please log in again.",
+    "forbidden": "You do not have permission to perform this action.",
+    "notFound": "Item was not found or has been deleted.",
+    "alreadyVoted": "You have already voted in this poll.",
+    "serviceUnavailable": "Service is currently unavailable. Please try again later."
   },
   "soon": {
     "badge": "Coming soon",
