@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using graduation_project_backend.Data;
 using graduation_project_backend.Models.Auth;
 using graduation_project_backend.Models.User;
@@ -10,7 +8,10 @@ using graduation_project_backend.Services.Media;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -86,7 +87,20 @@ builder.Services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher
 builder.Services
     .AddOptions<MediaStorageOptions>()
     .Bind(builder.Configuration.GetSection(MediaStorageOptions.SectionName));
-builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+builder.Services.AddHttpClient();
+
+builder.Services.AddSingleton<IMediaStorage>(serviceProvider =>
+{
+    var options = serviceProvider
+        .GetRequiredService<IOptions<MediaStorageOptions>>()
+        .Value;
+
+    return options.Provider.Equals(
+        "Cloudinary",
+        StringComparison.OrdinalIgnoreCase)
+        ? ActivatorUtilities.CreateInstance<CloudinaryMediaStorage>(serviceProvider)
+        : ActivatorUtilities.CreateInstance<LocalMediaStorage>(serviceProvider);
+});
 
 // JWT Authentication
 builder.Services
