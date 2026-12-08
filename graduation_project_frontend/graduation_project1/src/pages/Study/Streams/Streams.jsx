@@ -7,41 +7,60 @@ import EmptyState from "../EmptyState/EmptyState.jsx";
 import StreamCard from "./StreamCard/StreamCard.jsx";
 import GoLiveDialog from "./GoLiveDialog/GoLiveDialog.jsx";
 import { useNow } from "../../../hooks/useNow.js";
+import { extractStudyRoomError, translateStudyRoomMessage } from "../../../api/studyRoomErrors.js";
 import "./Streams.css";
 
 const TABS = ["live", "recorded"];
 
 /**
- * صفحة البثوث (للدراسة فقط): المباشرة الآن بمؤقتها المشترك، والمسجّلة، وزر "ابدأ بث".
- * من زر "فيديو بث مباشر" بصندوق المنشورات (state.goLive): نافذة "ابدأ بث" بتفتح مباشرة،
- * وإذا عندي بث شغال بيرجعني عليه.
+ * صفحة غرف الدراسة والبثوث (/study/streams): المباشرة الآن والمنتهية من Backend.
  */
 function Streams() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { streams, profile } = useOutletContext();
+  const { streams } = useOutletContext();
   const [tab, setTab] = useState("live");
   const wantsToGoLive = Boolean(location.state?.goLive);
-  const [isStarting, setIsStarting] = useState(() => wantsToGoLive && !streams.activeRoom?.isMine);
+  const myLive =
+    streams.rooms.find((room) => room.isMine) ??
+    (streams.activeRoom?.isMine ? streams.activeRoom : null);
+  const [isStarting, setIsStarting] = useState(() => wantsToGoLive && !myLive);
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
   const now = useNow(tab === "live");
 
-  const myLive = streams.activeRoom?.isMine ? streams.activeRoom : null;
-  const list = tab === "live" ? streams.rooms : [...streams.recordings].sort((a, b) => b.endedAt - a.endedAt);
+  const list =
+    tab === "live"
+      ? streams.rooms
+      : [...streams.recordings].sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
 
-  // طلب "ابدأ بث" من صندوق المنشورات: بثي الشغال (إن وُجد)، وإلا بنمسح الطلب حتى ما يرجع مع التحديث
   useEffect(() => {
     if (!wantsToGoLive) return;
-
     if (myLive) navigate(`/study/streams/live/${myLive.id}`, { replace: true });
     else navigate(".", { replace: true, state: null });
   }, [wantsToGoLive, myLive, navigate]);
 
-  function handleStart(options) {
-    const roomId = streams.goLive(options, profile.me);
-    setIsStarting(false);
-    navigate(`/study/streams/live/${roomId}`);
+  async function handleStart(options) {
+    if (isCreating) return;
+    setIsCreating(true);
+    setCreateError("");
+    try {
+      const roomId = await streams.goLive(options);
+      setIsStarting(false);
+      if (roomId) navigate(`/study/streams/live/${roomId}`);
+    } catch (err) {
+      setCreateError(translateStudyRoomMessage(t, extractStudyRoomError(err).formError));
+    } finally {
+      setIsCreating(false);
+    }
   }
+
+  const activeLoading =
+    tab === "live"
+      ? streams.isLoading && !streams.hasLoaded
+      : streams.isEndedLoading && !streams.endedLoaded;
+  const activeError = tab === "live" ? streams.error : streams.endedError;
 
   return (
     <>
@@ -56,7 +75,7 @@ function Streams() {
               className="study-tabs__tab"
               onClick={() => setTab(item)}
             >
-              {t(`studyApp.streams.tabs.${item}`)}
+              {item === "recorded" ? t("studyApp.streams.endedTabLabel") : t(`studyApp.streams.tabs.${item}`)}
               {item === "live" && <span className="streams-count">{streams.rooms.length}</span>}
             </button>
           ))}
@@ -77,14 +96,37 @@ function Streams() {
             {t("studyApp.streams.hero.back")}
           </Link>
         ) : (
-          <button type="button" className="streams-hero__button" onClick={() => setIsStarting(true)}>
+          <button
+            type="button"
+            className="streams-hero__button"
+            onClick={() => {
+              setCreateError("");
+              setIsStarting(true);
+            }}
+          >
             <span className="streams-hero__dot" aria-hidden="true" />
             {t("studyApp.streams.hero.button")}
           </button>
         )}
       </section>
 
-      {list.length > 0 ? (
+      {activeLoading && list.length === 0 ? (
+        <EmptyState icon="radio" title={t("studyApp.streams.loading")} />
+      ) : activeError && list.length === 0 ? (
+        <EmptyState
+          icon="radio"
+          title={t("studyApp.streams.serverErrors.requestFailed")}
+          text={translateStudyRoomMessage(t, activeError.formError)}
+        >
+          <button
+            type="button"
+            className="streams-hero__button"
+            onClick={() => streams.reload().catch(() => {})}
+          >
+            {t("studyApp.streams.retry")}
+          </button>
+        </EmptyState>
+      ) : list.length > 0 ? (
         <div className="stream-grid">
           {list.map((item) => (
             <StreamCard key={item.id} stream={item} isLive={tab === "live"} now={now} />
@@ -98,7 +140,19 @@ function Streams() {
         />
       )}
 
-      {isStarting && <GoLiveDialog onStart={handleStart} onClose={() => setIsStarting(false)} />}
+      {isStarting && (
+        <GoLiveDialog
+          isSubmitting={isCreating}
+          submitError={createError}
+          onStart={handleStart}
+          onClose={() => {
+            if (!isCreating) {
+              setCreateError("");
+              setIsStarting(false);
+            }
+          }}
+        />
+      )}
     </>
   );
 }

@@ -10,39 +10,51 @@ import CatalogSearch from "../CatalogSearch/CatalogSearch.jsx";
 import CatalogFilters, { ShowMoreButton } from "../CatalogSearch/CatalogFilters.jsx";
 import { ExamAuthor } from "../Exams/Exams.jsx";
 import { findCommunity } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
+import { translateCourseMessage } from "../../../api/courseErrors.js";
 import { formatCount } from "../../../utils/format.js";
 import { searchCatalog, sortCatalog } from "../../../utils/catalogSearch.js";
 import { usePaged } from "../../../hooks/usePaged.js";
 import { useCatalogPlace } from "../../../hooks/useCatalogPlace.js";
-import { COURSE_TABS, coursePath, isDraft, totalMinutes } from "./courseUtils.js";
+import { COURSE_TABS, coursePath, isDraft, lessonCountOf, totalMinutes } from "./courseUtils.js";
 import { StudioPanel } from "./CourseStudio.jsx";
 import "../Exams/Exams.css";
 import "./Courses.css";
 
 // عناوين الدروس وشرحها (حتى البحث يلاقي الدورة من درس فيها)
-const lessonTexts = (course) => course.lessons.flatMap((lesson) => [lesson.title, lesson.notes]);
+const lessonTexts = (course) => (course.lessons ?? []).flatMap((lesson) => [lesson.title, lesson.notes]);
 
 /**
  * بطاقة دورة: غلاف بلون المسار، المكان، العنوان، الكاتب، الدروس والمدة والمستوى، وتقدّمي إن سجّلت.
- * (تُستخدم كمان بتبويب "الدورات" بحساب التواصل)
  */
 export function CourseCard({ course, me }) {
   const { t, i18n } = useTranslation();
   const { courses } = useOutletContext();
-  const community = findCommunity(course.communityId);
+  const serverCommunities = useServerCommunities();
+  const community = serverCommunities.findCommunity(course.communityId) ?? findCommunity(course.communityId);
   const author = course.isMine ? me : course.author;
   const isEnrolled = courses.isEnrolled(course.id);
   const percent = courses.percentOf(course);
+  const studentCount = Number(course.enrollmentCount ?? course.students ?? 0);
 
   return (
     <li className="course-card" style={{ "--track": community?.color }}>
       <Link to={coursePath(course.id)} className="course-card__cover" tabIndex={-1} aria-hidden="true">
-        <CommunityIcon name={course.communityId} size={44} strokeWidth={1.6} />
+        <CommunityIcon name={community?.icon ?? course.communityId} size={44} strokeWidth={1.6} />
         <span className="course-card__level">{t(`community.courses.levels.${course.level}`)}</span>
       </Link>
 
       <div className="course-card__body">
-        <PostOrigin post={{ communityId: course.communityId, branchId: course.branchId }} />
+        <PostOrigin
+          post={{
+            communityId: course.communityId,
+            branchId: course.branchId,
+            communityNameAr: course.communityNameAr,
+            communityNameEn: course.communityNameEn,
+            branchNameAr: course.branchNameAr,
+            branchNameEn: course.branchNameEn,
+          }}
+        />
 
         <Link to={coursePath(course.id)} className="course-card__title" dir="auto">
           {course.title}
@@ -53,12 +65,12 @@ export function CourseCard({ course, me }) {
           </p>
         )}
 
-        <ExamAuthor author={author} isMine={course.isMine} />
+        {author?.name && <ExamAuthor author={author} isMine={course.isMine} />}
 
         <p className="course-card__meta">
           <span>
             <Icon name="play" size={14} />
-            {t("community.courses.lessonsCount", { count: course.lessons.length })}
+            {t("community.courses.lessonsCount", { count: lessonCountOf(course) })}
           </span>
           <span>
             <Icon name="clock" size={14} />
@@ -67,7 +79,7 @@ export function CourseCard({ course, me }) {
           <span>
             <Icon name="users" size={14} />
             {t("community.courses.students", {
-              value: formatCount(course.students + (isEnrolled ? 1 : 0), i18n.resolvedLanguage),
+              value: formatCount(studentCount, i18n.resolvedLanguage),
             })}
           </span>
         </p>
@@ -88,11 +100,6 @@ export function CourseCard({ course, me }) {
 
 /**
  * قسم الدورات: /community/courses (والتبويب بالرابط: ?tab=enrolled أو ?tab=mine)
- * 3 تبويبات:
- *   الدورات: الدورات المنشورة بالمجتمعات اللي أنا داخل فيها
- *   المسجّلة: الدورات اللي سجّلت فيها وعم بتعلّمها
- *   دوراتي: الدورات اللي أنا بعملها وبنشرها (استوديو الدورات، لأصحاب شارة القيمة العلمية)
- * بحث ثابت برأس الصفحة (بالعنوان، الكاتب، المجتمع، أو درس جواها)، فلتر المجتمع، ترتيب، و"عرض المزيد".
  */
 function Courses() {
   const { t } = useTranslation();
@@ -103,29 +110,29 @@ function Courses() {
   const tab = COURSE_TABS.includes(searchParams.get("tab")) ? searchParams.get("tab") : "all";
   const isSearching = query.trim() !== "";
 
-  // التبويب بالرابط: الرجوع من المحرّر أو من صفحة دورة بيرجعك لنفس التبويب
   function changeTab(next) {
     setSearchParams(next === "all" ? {} : { tab: next }, { replace: true });
   }
 
-  // 1. بس الدورات المنشورة بمجتمعاتي  2. التبويب  3. المجتمع والفرع المختارين  4. البحث أو الترتيب
-  const tabCourses = courses.courses
-    .filter((course) => !isDraft(course))
-    .filter(memberships.isInMyCommunities)
-    .filter((course) => tab !== "enrolled" || courses.isEnrolled(course.id));
+  const baseCourses =
+    tab === "enrolled"
+      ? courses.enrolledCourses
+      : courses.courses.filter((course) => !isDraft(course)).filter(memberships.isInMyCommunities);
+
+  const tabCourses = baseCourses;
   const place = useCatalogPlace(tabCourses, memberships);
   const placeCourses = place.filtered;
   const results = isSearching
     ? searchCatalog(placeCourses, query, lessonTexts)
     : sortCatalog(placeCourses, sort, totalMinutes);
 
-  // أي تغيير بالبحث أو الفلاتر يرجّع القائمة لأول 10
   const paged = usePaged(results, [tab, query, place.key, sort].join("|"));
   const empty = tab === "enrolled" ? "studio.emptyEnrolled" : "community.courses.empty.all";
+  const activeLoading = tab === "enrolled" ? courses.isEnrollmentsLoading && !courses.enrollmentsLoaded : courses.isLoading && !courses.hasLoaded;
+  const activeError = tab === "enrolled" ? courses.enrollmentsError ?? courses.error : courses.error;
 
   return (
     <>
-      {/* البحث جوا الرأس الثابت: بيضل ظاهر وإنت نازل بالقائمة */}
       <StudyHeader title={t("community.nav.courses")}>
         <CatalogSearch
           className="catalog-search--header"
@@ -149,12 +156,10 @@ function Courses() {
         </div>
       </StudyHeader>
 
-      {/* دوراتي: الدورات اللي بعملها (بنفس البحث) */}
       {tab === "mine" ? (
         <StudioPanel query={query} />
       ) : (
         <>
-          {/* بدون شارة القيمة العلمية: بتقدر تتعلّم بس، والنشر بدّه شارة */}
           {!badges.isScholar && (
             <p className="community-disclaimer">
               <Icon name="shield" size={16} />
@@ -177,7 +182,26 @@ function Courses() {
             />
           )}
 
-          {results.length > 0 ? (
+          {activeLoading && tabCourses.length === 0 ? (
+            <EmptyState icon="graduation" title={t("community.courses.loading")} />
+          ) : activeError && tabCourses.length === 0 ? (
+            <EmptyState
+              icon="graduation"
+              title={t("community.courses.serverErrors.requestFailed")}
+              text={translateCourseMessage(t, activeError.formError)}
+            >
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => {
+                  courses.reload().catch(() => {});
+                  courses.reloadEnrollments().catch(() => {});
+                }}
+              >
+                {t("community.courses.retry")}
+              </button>
+            </EmptyState>
+          ) : results.length > 0 ? (
             <>
               <ul className="courses-list">
                 {paged.visible.map((course) => (

@@ -7,7 +7,7 @@ import "./JoinButton.css";
  * بعد الانضمام يظهر "منضم ✓"، وعند المرور عليه يتحول لـ"مغادرة" باللون الأحمر.
  * isJoined: منضم الآن؟  •  onToggle: انضمام أو مغادرة  •  size: "small" للأزرار الصغيرة
  */
-function JoinButton({ isJoined, onToggle, size, label }) {
+function JoinButton({ isJoined, onToggle, size, label, disabled = false }) {
   const { t } = useTranslation();
 
   return (
@@ -16,11 +16,12 @@ function JoinButton({ isJoined, onToggle, size, label }) {
       className={`join-button ${isJoined ? "is-joined" : ""} ${size === "small" ? "join-button--small" : ""}`}
       aria-pressed={isJoined}
       aria-label={label}
+      disabled={disabled}
       onClick={(event) => {
         // داخل بطاقة قابلة للضغط: الزر لا يفتح البطاقة
         event.preventDefault();
         event.stopPropagation();
-        onToggle();
+        if (!disabled) onToggle();
       }}
     >
       {isJoined ? (

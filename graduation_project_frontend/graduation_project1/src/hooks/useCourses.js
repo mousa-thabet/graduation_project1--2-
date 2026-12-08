@@ -1,200 +1,685 @@
-import { useEffect, useState } from "react";
-import { COMMUNITY_COURSES } from "../data/communityCourses.js";
-import { deleteMedia, saveMedia } from "../utils/mediaStore.js";
-import { isStaticMedia } from "./useMediaUrl.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "./useAuth.js";
+import { isGuid } from "./useServerCommunities.js";
+import {
+  enrollInCourseRequest,
+  getCourseByIdRequest,
+  getCourseLessonsRequest,
+  getCourseProgressRequest,
+  getCoursesRequest,
+  getLessonByIdRequest,
+  getMyEnrollmentsRequest,
+  mapCourseDto,
+  mapCourseProgressDto,
+  mapLessonDto,
+  mapMyEnrollmentDto,
+  recordLessonProgressRequest,
+} from "../api/courses.js";
+import { extractCourseError } from "../api/courseErrors.js";
 
-const COURSES_KEY = "areatk-community-courses";
-const PROGRESS_KEY = "areatk-community-course-progress";
-// الدورتين التجريبيتين القديمتين اللي كانوا بينضافوا كأنهم "إلي": بنشيلهم من دوراتي
-const OLD_DEMO_PREFIX = "course-demo-";
-const OLD_DEMO_KEY = "areatk-community-courses-demo";
+const INITIAL_STORE = {
+  courses: [],
+  detailsById: {},
+  enrollmentsByCourse: {},
+  progressByCourse: {},
+  isLoading: true,
+  hasLoaded: false,
+  error: null,
+  isEnrollmentsLoading: false,
+  enrollmentsLoaded: false,
+  enrollmentsError: null,
+  loadedForKey: null,
+};
 
-// حذف فيديو درس من IndexedDB (فيديوهات public الثابتة مش محفوظة هناك)
-function removeVideo(video) {
-  if (video?.mediaId && !isStaticMedia(video.mediaId)) deleteMedia(video.mediaId);
+let store = { ...INITIAL_STORE };
+let inFlightCourses = null;
+let inFlightEnrollments = null;
+const inFlightDetails = new Map();
+const inFlightProgress = new Map();
+const listeners = new Set();
+
+function notify() {
+  for (const listener of listeners) {
+    listener(store);
+  }
 }
 
-// دوراتي المحفوظة (بدون الدورات التجريبية القديمة)
-function loadMyCourses() {
-  localStorage.removeItem(OLD_DEMO_KEY);
-  return load(COURSES_KEY, []).filter((course) => !course.id.startsWith(OLD_DEMO_PREFIX));
+function setStore(updater) {
+  store = typeof updater === "function" ? updater(store) : { ...store, ...updater };
+  notify();
 }
 
-function load(key, fallback) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved) return saved;
-  } catch {
-    // بيانات تالفة: نبدأ من جديد
+export function getCoursesSnapshot() {
+  return store;
+}
+
+export function resetCoursesStore() {
+  inFlightCourses = null;
+  inFlightEnrollments = null;
+  inFlightDetails.clear();
+  inFlightProgress.clear();
+  store = { ...INITIAL_STORE };
+  notify();
+}
+
+function mergeCourseWithDetail(baseCourse, detail) {
+  if (!detail) return baseCourse;
+  return {
+    ...baseCourse,
+    ...detail,
+    lessons: detail.lessons?.length ? detail.lessons : baseCourse.lessons ?? [],
+    hasLoadedDetails: Boolean(detail.hasLoadedDetails || baseCourse.hasLoadedDetails),
+  };
+}
+
+export async function fetchCourses({
+  communityId,
+  branchId,
+  level,
+  search,
+  token,
+  currentUserId,
+  force = false,
+  baseUrl,
+} = {}) {
+  const tokenKey = `${currentUserId || "guest"}:${token || "__guest__"}`;
+  const hasFilters = Boolean(communityId || branchId || level || search);
+
+  if (!hasFilters && !force && store.hasLoaded && store.loadedForKey === tokenKey && !store.error) {
+    return store.courses;
+  }
+  if (!hasFilters && inFlightCourses) return inFlightCourses;
+
+  setStore((current) => ({
+    ...current,
+    isLoading: true,
+    error: null,
+  }));
+
+  const req = getCoursesRequest({ communityId, branchId, level, search, token, baseUrl })
+    .then((items) => {
+      const list = Array.isArray(items) ? items : [];
+      const mapped = list
+        .map((dto) => {
+          const item = mapCourseDto(dto, { currentUserId });
+          return item ? mergeCourseWithDetail(item, store.detailsById[item.id]) : null;
+        })
+        .filter(Boolean);
+
+      if (!hasFilters) {
+        setStore((current) => ({
+          ...current,
+          courses: mapped,
+          isLoading: false,
+          hasLoaded: true,
+          error: null,
+          loadedForKey: tokenKey,
+        }));
+      } else {
+        setStore((current) => ({
+          ...current,
+          isLoading: false,
+          error: null,
+        }));
+      }
+
+      return mapped;
+    })
+    .catch((err) => {
+      const mappedErr = extractCourseError(err);
+      setStore((current) => ({
+        ...current,
+        isLoading: false,
+        hasLoaded: true,
+        error: mappedErr,
+        loadedForKey: tokenKey,
+      }));
+      throw err;
+    })
+    .finally(() => {
+      if (!hasFilters) inFlightCourses = null;
+    });
+
+  if (!hasFilters) inFlightCourses = req;
+  return req;
+}
+
+export async function fetchMyEnrollments({ token, force = false, baseUrl } = {}) {
+  if (!token) {
+    setStore((current) => ({
+      ...current,
+      enrollmentsByCourse: {},
+      progressByCourse: {},
+      isEnrollmentsLoading: false,
+      enrollmentsLoaded: true,
+      enrollmentsError: null,
+    }));
+    return {};
   }
 
-  return fallback;
+  if (!force && store.enrollmentsLoaded && !store.enrollmentsError && store.loadedForKey?.endsWith(`:${token}`)) {
+    return store.enrollmentsByCourse;
+  }
+  if (inFlightEnrollments) return inFlightEnrollments;
+
+  setStore((current) => ({
+    ...current,
+    isEnrollmentsLoading: true,
+    enrollmentsError: null,
+  }));
+
+  inFlightEnrollments = getMyEnrollmentsRequest({ token, baseUrl })
+    .then((items) => {
+      const list = Array.isArray(items) ? items : [];
+      const map = {};
+      for (const dto of list) {
+        const mapped = mapMyEnrollmentDto(dto);
+        if (mapped?.courseId) map[mapped.courseId] = mapped;
+      }
+
+      setStore((current) => ({
+        ...current,
+        enrollmentsByCourse: map,
+        isEnrollmentsLoading: false,
+        enrollmentsLoaded: true,
+        enrollmentsError: null,
+      }));
+
+      return map;
+    })
+    .catch((err) => {
+      const mappedErr = extractCourseError(err);
+      setStore((current) => ({
+        ...current,
+        isEnrollmentsLoading: false,
+        enrollmentsLoaded: true,
+        enrollmentsError: mappedErr,
+      }));
+      throw err;
+    })
+    .finally(() => {
+      inFlightEnrollments = null;
+    });
+
+  return inFlightEnrollments;
+}
+
+export async function fetchCourseDetail(courseId, { token, currentUserId, force = false, baseUrl } = {}) {
+  if (!courseId || !isGuid(courseId)) return null;
+  if (!force && store.detailsById[courseId]?.hasLoadedDetails) {
+    return store.detailsById[courseId];
+  }
+  if (inFlightDetails.has(courseId)) return inFlightDetails.get(courseId);
+
+  const req = getCourseByIdRequest(courseId, { token, baseUrl })
+    .then((dto) => {
+      const mapped = mapCourseDto(dto, { currentUserId });
+      if (!mapped) return null;
+
+      setStore((current) => {
+        const exists = current.courses.some((c) => c.id === courseId);
+        const courses = exists
+          ? current.courses.map((c) => (c.id === courseId ? mergeCourseWithDetail(c, mapped) : c))
+          : [mapped, ...current.courses];
+
+        return {
+          ...current,
+          courses,
+          detailsById: {
+            ...current.detailsById,
+            [courseId]: mapped,
+          },
+        };
+      });
+
+      return mapped;
+    })
+    .finally(() => {
+      inFlightDetails.delete(courseId);
+    });
+
+  inFlightDetails.set(courseId, req);
+  return req;
+}
+
+export async function fetchCourseLessons(courseId, { token, baseUrl } = {}) {
+  if (!courseId || !isGuid(courseId)) return [];
+  const list = await getCourseLessonsRequest(courseId, { token, baseUrl });
+  const lessons = (Array.isArray(list) ? list : [])
+    .map(mapLessonDto)
+    .filter(Boolean)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  setStore((current) => {
+    const existingDetail = current.detailsById[courseId];
+    const nextDetailsById = existingDetail
+      ? {
+          ...current.detailsById,
+          [courseId]: { ...existingDetail, lessons, lessonCount: lessons.length },
+        }
+      : current.detailsById;
+
+    return {
+      ...current,
+      detailsById: nextDetailsById,
+      courses: current.courses.map((c) =>
+        c.id === courseId ? { ...c, lessons, lessonCount: lessons.length } : c,
+      ),
+    };
+  });
+
+  return lessons;
+}
+
+export async function fetchLessonDetail(lessonId, { token, baseUrl } = {}) {
+  if (!lessonId || !isGuid(lessonId)) return null;
+  const dto = await getLessonByIdRequest(lessonId, { token, baseUrl });
+  const lesson = mapLessonDto(dto);
+  if (!lesson?.courseId) return lesson;
+
+  setStore((current) => {
+    const courseId = lesson.courseId;
+    const patchLessons = (list = []) => {
+      const exists = list.some((item) => item.id === lesson.id);
+      return exists ? list.map((item) => (item.id === lesson.id ? lesson : item)) : [...list, lesson];
+    };
+
+    const existingDetail = current.detailsById[courseId];
+    const nextDetailsById = existingDetail
+      ? { ...current.detailsById, [courseId]: { ...existingDetail, lessons: patchLessons(existingDetail.lessons) } }
+      : current.detailsById;
+
+    return {
+      ...current,
+      detailsById: nextDetailsById,
+      courses: current.courses.map((c) =>
+        c.id === courseId ? { ...c, lessons: patchLessons(c.lessons) } : c,
+      ),
+    };
+  });
+
+  return lesson;
+}
+
+export async function fetchCourseProgress(courseId, { token, force = false, baseUrl } = {}) {
+  if (!token || !courseId || !isGuid(courseId)) return null;
+  if (!force && store.progressByCourse[courseId]) return store.progressByCourse[courseId];
+  if (inFlightProgress.has(courseId)) return inFlightProgress.get(courseId);
+
+  const req = getCourseProgressRequest(courseId, { token, baseUrl })
+    .then((dto) => {
+      const mapped = mapCourseProgressDto(dto);
+      if (!mapped) return null;
+
+      setStore((current) => ({
+        ...current,
+        progressByCourse: {
+          ...current.progressByCourse,
+          [courseId]: mapped,
+        },
+        enrollmentsByCourse: {
+          ...current.enrollmentsByCourse,
+          [courseId]: current.enrollmentsByCourse[courseId]
+            ? {
+                ...current.enrollmentsByCourse[courseId],
+                completedLessonsCount: mapped.completedLessonsCount,
+                totalLessonsCount: mapped.totalLessonsCount,
+                completionPercentage: mapped.completionPercentage,
+                isCompleted: mapped.isCompleted,
+              }
+            : current.enrollmentsByCourse[courseId],
+        },
+      }));
+
+      return mapped;
+    })
+    .catch((err) => {
+      const mappedErr = extractCourseError(err);
+      // عدم وجود تسجيل نشط ليس خطأً فادحًا في عرض التقدم
+      if (mappedErr.code === "enrollmentNotFound") {
+        setStore((current) => {
+          const nextProgress = { ...current.progressByCourse };
+          delete nextProgress[courseId];
+          return { ...current, progressByCourse: nextProgress };
+        });
+        return null;
+      }
+      throw err;
+    })
+    .finally(() => {
+      inFlightProgress.delete(courseId);
+    });
+
+  inFlightProgress.set(courseId, req);
+  return req;
+}
+
+export async function performEnrollInCourse(courseId, { token, currentUserId, baseUrl } = {}) {
+  if (!courseId || !isGuid(courseId)) return null;
+
+  let response = null;
+  try {
+    response = await enrollInCourseRequest(courseId, { token, baseUrl });
+  } catch (err) {
+    if (extractCourseError(err).code === "alreadyEnrolled") {
+      await fetchMyEnrollments({ token, force: true, baseUrl }).catch(() => {});
+      await fetchCourseProgress(courseId, { token, force: true, baseUrl }).catch(() => {});
+      return { alreadyEnrolled: true };
+    }
+    throw err;
+  }
+
+  const wasEnrolled = Boolean(store.enrollmentsByCourse[courseId]);
+  setStore((current) => {
+    const existingCourse =
+      current.detailsById[courseId] ?? current.courses.find((c) => c.id === courseId);
+    const totalLessonsCount = existingCourse?.lessonCount ?? existingCourse?.lessons?.length ?? 0;
+
+    const bumpCount = (c) => {
+      if (c.id !== courseId || wasEnrolled) return c;
+      const nextCount = Number(c.enrollmentCount ?? c.students ?? 0) + 1;
+      return { ...c, enrollmentCount: nextCount, students: nextCount };
+    };
+
+    return {
+      ...current,
+      courses: current.courses.map(bumpCount),
+      detailsById: current.detailsById[courseId]
+        ? { ...current.detailsById, [courseId]: bumpCount(current.detailsById[courseId]) }
+        : current.detailsById,
+      enrollmentsByCourse: {
+        ...current.enrollmentsByCourse,
+        [courseId]: {
+          enrollmentId: response.enrollmentId,
+          courseId: response.courseId ?? courseId,
+          title: response.courseTitle ?? existingCourse?.title ?? "",
+          description: existingCourse?.description ?? "",
+          level: existingCourse?.level ?? "beginner",
+          communityId: existingCourse?.communityId,
+          communityNameAr: existingCourse?.communityNameAr ?? "",
+          communityNameEn: existingCourse?.communityNameEn ?? "",
+          branchId: existingCourse?.branchId ?? null,
+          branchNameAr: existingCourse?.branchNameAr ?? null,
+          branchNameEn: existingCourse?.branchNameEn ?? null,
+          enrolledAtUtc: response.enrolledAtUtc ?? null,
+          enrolledAt: response.enrolledAtUtc ? new Date(response.enrolledAtUtc).getTime() : Date.now(),
+          totalLessonsCount,
+          completedLessonsCount: 0,
+          completionPercentage: 0,
+          isCompleted: false,
+        },
+      },
+    };
+  });
+
+  await Promise.all([
+    fetchMyEnrollments({ token, force: true, baseUrl }).catch(() => {}),
+    fetchCourseProgress(courseId, { token, force: true, baseUrl }).catch(() => {}),
+  ]);
+
+  if (!store.detailsById[courseId]) {
+    await fetchCourseDetail(courseId, { token, currentUserId, baseUrl }).catch(() => {});
+  }
+
+  return response;
+}
+
+export async function performCompleteLesson(courseId, lessonId, { token, baseUrl } = {}) {
+  if (!lessonId || !isGuid(lessonId)) return null;
+  const response = await recordLessonProgressRequest(lessonId, { token, baseUrl });
+  const targetCourseId = response?.courseId || courseId;
+
+  setStore((current) => {
+    const existingProgress = current.progressByCourse[targetCourseId] ?? {
+      courseEnrollmentId: response.courseEnrollmentId,
+      courseId: targetCourseId,
+      courseTitle: current.detailsById[targetCourseId]?.title ?? "",
+      enrolledAtUtc: current.enrollmentsByCourse[targetCourseId]?.enrolledAtUtc ?? null,
+      lessons: [],
+      doneLessonIds: [],
+    };
+
+    const doneSet = new Set(existingProgress.doneLessonIds ?? []);
+    doneSet.add(response.lessonId ?? lessonId);
+
+    const updatedLessons = existingProgress.lessons.map((item) =>
+      item.lessonId === (response.lessonId ?? lessonId)
+        ? { ...item, isCompleted: true, completedAtUtc: response.completedAtUtc }
+        : item,
+    );
+
+    const nextProgress = {
+      ...existingProgress,
+      courseEnrollmentId: response.courseEnrollmentId ?? existingProgress.courseEnrollmentId,
+      totalLessonsCount: Number(response.totalLessonsCount ?? existingProgress.totalLessonsCount ?? 0),
+      completedLessonsCount: Number(response.completedLessonsCount ?? doneSet.size),
+      completionPercentage: Number(response.completionPercentage ?? 0),
+      isCompleted: Boolean(response.isCourseCompleted),
+      lessons: updatedLessons,
+      doneLessonIds: [...doneSet],
+    };
+
+    const prevEnrollment = current.enrollmentsByCourse[targetCourseId];
+    const nextEnrollments = prevEnrollment
+      ? {
+          ...current.enrollmentsByCourse,
+          [targetCourseId]: {
+            ...prevEnrollment,
+            totalLessonsCount: nextProgress.totalLessonsCount,
+            completedLessonsCount: nextProgress.completedLessonsCount,
+            completionPercentage: nextProgress.completionPercentage,
+            isCompleted: nextProgress.isCompleted,
+          },
+        }
+      : current.enrollmentsByCourse;
+
+    return {
+      ...current,
+      progressByCourse: {
+        ...current.progressByCourse,
+        [targetCourseId]: nextProgress,
+      },
+      enrollmentsByCourse: nextEnrollments,
+    };
+  });
+
+  return response;
 }
 
 /**
- * دورات التواصل: التجريبية + دوراتي، وتسجيلي وتقدّمي فيها.
- * دوراتي إلها حالة (status): "draft" مسودة (بس أنا بشوفها) أو "published" منشورة للطلاب.
- * الدورات القديمة اللي ما إلها حالة بتنحسب منشورة.
- * progress: { [courseId]: { done: [أرقام الدروس اللي خلصتها], enrolledAt } }
- * معلومات الدورات في localStorage، وفيديوهات الدروس في IndexedDB (رقمها: courseId-lessonId).
+ * دورات التواصل والتعلّم من AreaTk Backend.
  */
 export function useCourses() {
-  const [myCourses, setMyCourses] = useState(loadMyCourses);
-  const [progress, setProgress] = useState(() => load(PROGRESS_KEY, {}));
+  const { token, user, isLoading: isAuthLoading } = useAuth();
+  const [snapshot, setSnapshot] = useState(() => store);
+  const currentUserId = user?.id ?? null;
 
   useEffect(() => {
-    localStorage.setItem(COURSES_KEY, JSON.stringify(myCourses));
-  }, [myCourses]);
-
-  useEffect(() => {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-  }, [progress]);
-
-  // دوراتي أولًا (الأحدث)، ثم التجريبية
-  const courses = [...myCourses.map((course) => ({ ...course, isMine: true })), ...COMMUNITY_COURSES];
-
-  const findCourse = (id) => courses.find((course) => course.id === id) ?? null;
-
-  // تجهيز الدروس للحفظ: الفيديو الجديد بيتحفظ في IndexedDB، والقديم بيضل زي ما هو
-  // lesson: { id (للدرس القديم), title, duration, notes, file (فيديو جديد), video (الفيديو القديم) }
-  function saveLessons(courseId, lessons) {
-    return lessons.map(({ file, video, ...lesson }) => {
-      // الدرس الجديد بياخد رقم جديد، والقديم بيضل برقمه حتى ما يضيع تقدّم الطلاب
-      const lessonId = lesson.id ?? `l-${crypto.randomUUID().slice(0, 8)}`;
-      if (!file) return { ...lesson, id: lessonId, ...(video && { video }) };
-
-      // فيديو جديد: الملف نفسه في IndexedDB، ونحفظ رقمه فقط
-      const mediaId = `${courseId}-${lessonId}-${Date.now().toString(36)}`;
-      saveMedia(mediaId, file);
-      return { ...lesson, id: lessonId, video: { mediaId, name: file.name } };
-    });
-  }
-
-  // دورة جديدة: { title, description, communityId, branchId, level, status, lessons }
-  // status: "draft" (مسودة) أو "published" (منشورة، وهو الافتراضي)  •  ترجع رقم الدورة الجديدة
-  function addCourse({ lessons, status = "published", ...data }, author) {
-    const id = `course-${crypto.randomUUID()}`;
-    const now = Date.now();
-    const course = {
-      ...data,
-      id,
-      author,
-      status,
-      students: 0,
-      createdAt: now,
-      updatedAt: now,
-      ...(status === "published" && { publishedAt: now }),
-      lessons: saveLessons(id, lessons),
+    const listener = (next) => setSnapshot(next);
+    listeners.add(listener);
+    setSnapshot(store);
+    return () => {
+      listeners.delete(listener);
     };
+  }, []);
 
-    setMyCourses((current) => [course, ...current]);
-    return id;
-  }
+  useEffect(() => {
+    if (isAuthLoading) return;
+    fetchCourses({ token, currentUserId }).catch(() => {});
+    fetchMyEnrollments({ token }).catch(() => {});
+  }, [currentUserId, isAuthLoading, token]);
 
-  // تعديل دورتي (مسودة أو منشورة): فيديوهات الدروس المحذوفة (أو اللي شلت فيديوها) بتنحذف من IndexedDB
-  // data.status (اختياري): نشر المسودة، أو إرجاع المنشورة لمسودة
-  // ترجع الدروس زي ما انحفظت (الفيديو الجديد صار إله رقم)، حتى المحرّر يكمل عليها
-  function updateCourse(id, { lessons, ...data }) {
-    const old = myCourses.find((course) => course.id === id);
-    if (!old) return [];
-
-    const newLessons = saveLessons(id, lessons);
-    const keptMedia = new Set(newLessons.map((lesson) => lesson.video?.mediaId).filter(Boolean));
-    old.lessons.forEach((lesson) => {
-      if (lesson.video && !keptMedia.has(lesson.video.mediaId)) removeVideo(lesson.video);
+  const courses = useMemo(() => {
+    return snapshot.courses.map((course) => {
+      const detail = snapshot.detailsById[course.id];
+      return detail ? mergeCourseWithDetail(course, detail) : course;
     });
+  }, [snapshot.courses, snapshot.detailsById]);
 
-    const now = Date.now();
-    const isFirstPublish = data.status === "published" && !old.publishedAt && old.status === "draft";
+  const findCourse = useCallback(
+    (id) => {
+      if (!id) return null;
+      const detail = snapshot.detailsById[id];
+      const base = snapshot.courses.find((c) => c.id === id) ?? null;
+      if (detail && base) return mergeCourseWithDetail(base, detail);
+      if (detail) return detail;
+      if (base) return base;
+      const enrollment = snapshot.enrollmentsByCourse[id];
+      if (!enrollment) return null;
+      return mapCourseDto(
+        {
+          id: enrollment.courseId,
+          communityId: enrollment.communityId,
+          communityNameAr: enrollment.communityNameAr,
+          communityNameEn: enrollment.communityNameEn,
+          branchId: enrollment.branchId,
+          branchNameAr: enrollment.branchNameAr,
+          branchNameEn: enrollment.branchNameEn,
+          level: enrollment.level,
+          title: enrollment.title,
+          description: enrollment.description,
+          status: "Published",
+          lessonCount: enrollment.totalLessonsCount,
+          enrolledAtUtc: enrollment.enrolledAtUtc,
+        },
+        { currentUserId },
+      );
+    },
+    [currentUserId, snapshot.courses, snapshot.detailsById, snapshot.enrollmentsByCourse],
+  );
 
-    setMyCourses((current) =>
-      current.map((course) =>
-        course.id === id
-          ? {
-              ...course,
-              ...data,
-              lessons: newLessons,
-              editedAt: now,
-              updatedAt: now,
-              ...(isFirstPublish && { publishedAt: now }),
-            }
-          : course
-      )
-    );
-
-    return newLessons;
-  }
-
-  // نشر دورتي أو إرجاعها مسودة بدون ما نغيّر محتواها (من صفحة "دوراتي")
-  function setCourseStatus(id, status) {
-    const now = Date.now();
-    setMyCourses((current) =>
-      current.map((course) =>
-        course.id === id
-          ? { ...course, status, updatedAt: now, ...(status === "published" && !course.publishedAt && { publishedAt: now }) }
-          : course
-      )
-    );
-  }
-
-  function deleteCourse(id) {
-    const course = myCourses.find((item) => item.id === id);
-    course?.lessons.forEach((lesson) => removeVideo(lesson.video));
-
-    setMyCourses((current) => current.filter((item) => item.id !== id));
-    setProgress((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
+  const enrolledCourses = useMemo(() => {
+    const map = new Map(courses.map((course) => [course.id, course]));
+    return Object.values(snapshot.enrollmentsByCourse).map((enrollment) => {
+      const fromCatalog = map.get(enrollment.courseId);
+      if (fromCatalog) return fromCatalog;
+      return mapCourseDto(
+        {
+          id: enrollment.courseId,
+          communityId: enrollment.communityId,
+          communityNameAr: enrollment.communityNameAr,
+          communityNameEn: enrollment.communityNameEn,
+          branchId: enrollment.branchId,
+          branchNameAr: enrollment.branchNameAr,
+          branchNameEn: enrollment.branchNameEn,
+          level: enrollment.level,
+          title: enrollment.title,
+          description: enrollment.description,
+          status: "Published",
+          lessonCount: enrollment.totalLessonsCount,
+          enrolledAtUtc: enrollment.enrolledAtUtc,
+        },
+        { currentUserId },
+      );
     });
-  }
+  }, [courses, currentUserId, snapshot.enrollmentsByCourse]);
 
-  const isEnrolled = (courseId) => Boolean(progress[courseId]);
+  const isEnrolled = useCallback(
+    (courseId) => Boolean(snapshot.enrollmentsByCourse[courseId]),
+    [snapshot.enrollmentsByCourse],
+  );
 
-  function enroll(courseId) {
-    setProgress((current) => (current[courseId] ? current : { ...current, [courseId]: { done: [], enrolledAt: Date.now() } }));
-  }
+  const isLessonDone = useCallback(
+    (courseId, lessonId) => {
+      const progress = snapshot.progressByCourse[courseId];
+      if (!progress) return false;
+      return progress.doneLessonIds?.includes(lessonId) ?? false;
+    },
+    [snapshot.progressByCourse],
+  );
 
-  // إلغاء التسجيل يحذف التقدّم
-  function leave(courseId) {
-    setProgress((current) => {
-      const next = { ...current };
-      delete next[courseId];
-      return next;
-    });
-  }
+  const percentOf = useCallback(
+    (course) => {
+      const courseId = course?.id ?? course?.courseId;
+      if (!courseId) return 0;
+      const progress = snapshot.progressByCourse[courseId];
+      if (progress && typeof progress.completionPercentage === "number") {
+        return Math.round(progress.completionPercentage);
+      }
+      const enrollment = snapshot.enrollmentsByCourse[courseId];
+      if (enrollment && typeof enrollment.completionPercentage === "number") {
+        return Math.round(enrollment.completionPercentage);
+      }
+      return 0;
+    },
+    [snapshot.enrollmentsByCourse, snapshot.progressByCourse],
+  );
 
-  // درس خلص / لسا (يسجّل بالدورة تلقائيًا إذا مش مسجّل)
-  function toggleLesson(courseId, lessonId) {
-    setProgress((current) => {
-      const entry = current[courseId] ?? { done: [], enrolledAt: Date.now() };
-      const done = entry.done.includes(lessonId)
-        ? entry.done.filter((id) => id !== lessonId)
-        : [...entry.done, lessonId];
+  const reload = useCallback(
+    (filters = {}) => fetchCourses({ ...filters, token, currentUserId, force: true }),
+    [currentUserId, token],
+  );
 
-      return { ...current, [courseId]: { ...entry, done } };
-    });
-  }
+  const reloadEnrollments = useCallback(
+    () => fetchMyEnrollments({ token, force: true }),
+    [token],
+  );
 
-  // نسبة الإنجاز من 0 لـ 100
-  function percentOf(course) {
-    const done = progress[course.id]?.done ?? [];
-    const count = course.lessons.filter((lesson) => done.includes(lesson.id)).length;
-    return course.lessons.length > 0 ? Math.round((count / course.lessons.length) * 100) : 0;
-  }
+  const loadCourseDetail = useCallback(
+    (courseId, { force = false } = {}) =>
+      fetchCourseDetail(courseId, { token, currentUserId, force }),
+    [currentUserId, token],
+  );
 
-  const isLessonDone = (courseId, lessonId) => Boolean(progress[courseId]?.done.includes(lessonId));
+  const loadCourseLessons = useCallback(
+    (courseId) => fetchCourseLessons(courseId, { token }),
+    [token],
+  );
+
+  const loadLessonDetail = useCallback(
+    (lessonId) => fetchLessonDetail(lessonId, { token }),
+    [token],
+  );
+
+  const loadCourseProgress = useCallback(
+    (courseId, { force = false } = {}) =>
+      fetchCourseProgress(courseId, { token, force }),
+    [token],
+  );
+
+  const enroll = useCallback(
+    (courseId) => performEnrollInCourse(courseId, { token, currentUserId }),
+    [currentUserId, token],
+  );
+
+  const completeLesson = useCallback(
+    (courseId, lessonId) => performCompleteLesson(courseId, lessonId, { token }),
+    [token],
+  );
+
+  const toggleLesson = useCallback(
+    (courseId, lessonId) => {
+      if (isLessonDone(courseId, lessonId)) {
+        return Promise.resolve({ alreadyCompleted: true });
+      }
+      return completeLesson(courseId, lessonId);
+    },
+    [completeLesson, isLessonDone],
+  );
 
   return {
     courses,
+    enrolledCourses,
+    enrollmentsByCourse: snapshot.enrollmentsByCourse,
+    progressByCourse: snapshot.progressByCourse,
+    isLoading: snapshot.isLoading,
+    hasLoaded: snapshot.hasLoaded,
+    error: snapshot.error,
+    isEnrollmentsLoading: snapshot.isEnrollmentsLoading,
+    enrollmentsLoaded: snapshot.enrollmentsLoaded,
+    enrollmentsError: snapshot.enrollmentsError,
+    isAuthoringSupported: false,
+    isUnenrollSupported: false,
     findCourse,
-    addCourse,
-    updateCourse,
-    setCourseStatus,
-    deleteCourse,
+    reload,
+    reloadEnrollments,
+    loadCourseDetail,
+    loadCourseLessons,
+    loadLessonDetail,
+    loadCourseProgress,
     isEnrolled,
     enroll,
-    leave,
+    completeLesson,
     toggleLesson,
     isLessonDone,
     percentOf,

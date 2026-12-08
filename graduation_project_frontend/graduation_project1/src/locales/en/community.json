@@ -439,6 +439,31 @@
       "discard": "Discard draft and start over",
       "discardConfirm": "Sure? Click again to discard",
       "limit": "You reached the limit ({{count}} questions)."
+    },
+    "loading": "Loading exams...",
+    "loadingExam": "Loading exam details...",
+    "starting": "Starting attempt...",
+    "submitting": "Submitting answers...",
+    "loadingResult": "Loading result...",
+    "retry": "Retry",
+    "authoringUnsupported": "Creating, editing, or deleting exams is not supported by the server yet.",
+    "historyTitle": "My attempts",
+    "resumeAttempt": "Resume attempt",
+    "viewResult": "View result",
+    "expiredBadge": "Expired",
+    "inProgressBadge": "In progress",
+    "attemptCount": "{{value}} attempts",
+    "serverErrors": {
+      "badRequest": "Invalid exam request parameters.",
+      "unauthorized": "Please sign in to take exams and view your results.",
+      "forbidden": "You don't have access to this exam attempt.",
+      "notFound": "Exam or attempt was not found.",
+      "alreadySubmitted": "This exam attempt has already been submitted.",
+      "notSubmittedYet": "This exam attempt has not been submitted yet.",
+      "expired": "The time limit for this exam attempt has expired.",
+      "conflict": "Attempt state conflict, please refresh.",
+      "serviceUnavailable": "Exams service is temporarily unavailable. Try again later.",
+      "requestFailed": "Exam request failed, please try again."
     }
   },
   "live": {
@@ -542,7 +567,27 @@
       "videoType": "The file must be a video.",
       "videoSize": "The video is larger than 300MB."
     },
-    "edit": "Edit course"
+    "edit": "Edit course",
+    "loading": "Loading courses...",
+    "loadingCourse": "Loading course details...",
+    "enrolling": "Enrolling...",
+    "enrolledBadge": "Enrolled",
+    "savingProgress": "Saving progress...",
+    "lessonDoneStatus": "Completed ✓",
+    "noLessons": "No published lessons in this course yet.",
+    "retry": "Retry",
+    "authoringUnsupported": "Creating, editing, or deleting courses is not supported by the server yet.",
+    "serverErrors": {
+      "badRequest": "Invalid course request parameters.",
+      "unauthorized": "Please sign in to enroll in courses and save lesson progress.",
+      "forbidden": "You don't have permission for this action.",
+      "notEnrolled": "You must be enrolled in this course to record lesson progress.",
+      "notFound": "Course or lesson was not found.",
+      "alreadyEnrolled": "You are already enrolled in this course.",
+      "conflict": "Enrollment conflict, please refresh the page.",
+      "serviceUnavailable": "Courses service is temporarily unavailable. Try again later.",
+      "requestFailed": "Course request failed, please try again."
+    }
   },
   "catalog": {
     "allCommunities": "All my communities",
@@ -611,5 +656,34 @@
     "emptyMine": "You don't have badges yet",
     "emptyMineText": "Apply for a badge with proof; once the team approves, your experience shows up here.",
     "apply": "Apply for a badge"
+  },
+  "members": {
+    "title": "Members",
+    "viewMembers": "View members",
+    "loading": "Loading members...",
+    "empty": "No active members yet.",
+    "loadMore": "Load more",
+    "close": "Close"
+  },
+  "server": {
+    "loading": "Loading communities...",
+    "loadingBranches": "Loading branches...",
+    "saving": "Saving...",
+    "retry": "Retry",
+    "empty": "No communities available right now.",
+    "noBranches": "No branches available in this community.",
+    "searching": "Searching communities...",
+    "searchFailed": "Search could not be completed right now."
+  },
+  "serverErrors": {
+    "badRequest": "Invalid request parameters.",
+    "unauthorized": "Please sign in to manage memberships.",
+    "forbidden": "You don't have permission for this action.",
+    "notFound": "Community or branch was not found.",
+    "alreadyMember": "You are already a member of this community or branch.",
+    "notMember": "You are not an active member of this community or branch.",
+    "conflict": "Membership state conflict, please refresh.",
+    "serviceUnavailable": "Communities service is temporarily unavailable. Try again later.",
+    "requestFailed": "Request failed, please try again."
   }
 }

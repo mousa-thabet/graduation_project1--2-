@@ -6,8 +6,9 @@ import CommunityIcon from "../../../components/CommunityIcon/CommunityIcon.jsx";
 import EmptyState from "../../Study/EmptyState/EmptyState.jsx";
 import { PostOrigin } from "../CommunityPostCard/CommunityPostCard.jsx";
 import { findCommunity } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
 import { formatCount, formatTimeAgo } from "../../../utils/format.js";
-import { STUDIO_PATH, coursePath, editCoursePath, isDraft, newCoursePath, totalMinutes } from "./courseUtils.js";
+import { STUDIO_PATH, coursePath, editCoursePath, isDraft, lessonCountOf, newCoursePath, totalMinutes } from "./courseUtils.js";
 import "../../Study/Search/Search.css";
 import "./CourseStudio.css";
 // "دوراتي" كتبويب بعرض صفحة الدورات
@@ -37,11 +38,12 @@ export function useLengthLabel() {
  */
 export function CourseCover({ communityId, level, size = 34, className = "" }) {
   const { t } = useTranslation();
-  const community = findCommunity(communityId);
+  const serverCommunities = useServerCommunities();
+  const community = serverCommunities.findCommunity(communityId) ?? findCommunity(communityId);
 
   return (
     <span className={`studio-cover ${className}`} style={{ "--track": community?.color }} aria-hidden="true">
-      <CommunityIcon name={communityId} size={size} strokeWidth={1.6} />
+      <CommunityIcon name={community?.icon ?? communityId} size={size} strokeWidth={1.6} />
       {level && <span className="studio-cover__level">{t(`community.courses.levels.${level}`)}</span>}
     </span>
   );
@@ -66,32 +68,42 @@ export function StatusChip({ course }) {
  * سطر دورة بالاستوديو: الغلاف، العنوان والحالة، الأرقام، والأدوات
  * (تعديل، عرض، نشر أو إرجاع لمسودة، وحذف بضغطتين)
  */
-function StudioCourseRow({ course, isConfirming, onAskDelete, onDelete, onStatus }) {
+function StudioCourseRow({ course, isAuthoringSupported, isConfirming, onAskDelete, onDelete, onStatus }) {
   const { t, i18n } = useTranslation();
   const lengthLabel = useLengthLabel();
   const language = i18n.resolvedLanguage;
   const draft = isDraft(course);
+  const targetPath = isAuthoringSupported ? editCoursePath(course.id) : coursePath(course.id);
 
   return (
     <li className={`studio-row ${draft ? "is-draft" : ""}`}>
-      <Link to={editCoursePath(course.id)} className="studio-row__cover" tabIndex={-1} aria-hidden="true">
+      <Link to={targetPath} className="studio-row__cover" tabIndex={-1} aria-hidden="true">
         <CourseCover communityId={course.communityId} level={course.level} />
       </Link>
 
       <div className="studio-row__body">
         <div className="studio-row__head">
           <StatusChip course={course} />
-          <PostOrigin post={{ communityId: course.communityId, branchId: course.branchId }} />
+          <PostOrigin
+            post={{
+              communityId: course.communityId,
+              branchId: course.branchId,
+              communityNameAr: course.communityNameAr,
+              communityNameEn: course.communityNameEn,
+              branchNameAr: course.branchNameAr,
+              branchNameEn: course.branchNameEn,
+            }}
+          />
         </div>
 
-        <Link to={editCoursePath(course.id)} className="studio-row__title" dir="auto">
+        <Link to={targetPath} className="studio-row__title" dir="auto">
           {course.title || t("studio.editor.untitled")}
         </Link>
 
         <p className="studio-row__meta">
           <span>
             <Icon name="play" size={14} />
-            {t("community.courses.lessonsCount", { count: course.lessons.length })}
+            {t("community.courses.lessonsCount", { count: lessonCountOf(course) })}
           </span>
           <span>
             <Icon name="clock" size={14} />
@@ -99,7 +111,7 @@ function StudioCourseRow({ course, isConfirming, onAskDelete, onDelete, onStatus
           </span>
           <span>
             <Icon name="users" size={14} />
-            {t("community.courses.students", { value: formatCount(course.students, language) })}
+            {t("community.courses.students", { value: formatCount(course.enrollmentCount ?? course.students ?? 0, language) })}
           </span>
           <span>
             <Icon name="history" size={14} />
@@ -109,28 +121,34 @@ function StudioCourseRow({ course, isConfirming, onAskDelete, onDelete, onStatus
       </div>
 
       <div className="studio-row__actions">
-        <Link to={editCoursePath(course.id)} className="studio-button studio-button--primary">
-          <Icon name="feather" size={16} />
-          {t("studio.actions.edit")}
-        </Link>
+        {isAuthoringSupported && (
+          <Link to={editCoursePath(course.id)} className="studio-button studio-button--primary">
+            <Icon name="feather" size={16} />
+            {t("studio.actions.edit")}
+          </Link>
+        )}
         <Link to={coursePath(course.id)} className="studio-button">
           <Icon name="eye" size={16} />
           {t("studio.actions.view")}
         </Link>
-        <button type="button" className="studio-button" onClick={() => onStatus(draft ? "published" : "draft")}>
-          <Icon name={draft ? "send" : "draft"} size={16} />
-          {t(draft ? "studio.actions.publish" : "studio.actions.unpublish")}
-        </button>
-        <button
-          type="button"
-          className={`studio-button studio-button--danger ${isConfirming ? "is-confirming" : ""}`}
-          aria-label={isConfirming ? t("studio.actions.confirmDelete") : t("studio.actions.delete")}
-          title={t("studio.actions.delete")}
-          onClick={isConfirming ? onDelete : onAskDelete}
-        >
-          <Icon name="trash" size={16} />
-          {isConfirming && <span>{t("studio.actions.confirmDelete")}</span>}
-        </button>
+        {isAuthoringSupported && (
+          <>
+            <button type="button" className="studio-button" onClick={() => onStatus(draft ? "published" : "draft")}>
+              <Icon name={draft ? "send" : "draft"} size={16} />
+              {t(draft ? "studio.actions.publish" : "studio.actions.unpublish")}
+            </button>
+            <button
+              type="button"
+              className={`studio-button studio-button--danger ${isConfirming ? "is-confirming" : ""}`}
+              aria-label={isConfirming ? t("studio.actions.confirmDelete") : t("studio.actions.delete")}
+              title={t("studio.actions.delete")}
+              onClick={isConfirming ? onDelete : onAskDelete}
+            >
+              <Icon name="trash" size={16} />
+              {isConfirming && <span>{t("studio.actions.confirmDelete")}</span>}
+            </button>
+          </>
+        )}
       </div>
     </li>
   );
@@ -207,18 +225,20 @@ export function StudioPanel({ query = "" }) {
   const visible = found.filter((course) => filter === "all" || (filter === "draft") === isDraft(course));
 
   const totals = {
-    students: published.reduce((sum, course) => sum + course.students, 0),
-    lessons: mine.reduce((sum, course) => sum + course.lessons.length, 0),
+    students: published.reduce((sum, course) => sum + Number(course.enrollmentCount ?? course.students ?? 0), 0),
+    lessons: mine.reduce((sum, course) => sum + lessonCountOf(course), 0),
     minutes: mine.reduce((sum, course) => sum + totalMinutes(course), 0),
   };
 
   function changeStatus(course, status) {
-    courses.setCourseStatus(course.id, status);
+    if (!courses.isAuthoringSupported) return;
+    courses.setCourseStatus?.(course.id, status);
     setToast(t(status === "published" ? "studio.toasts.published" : "studio.toasts.unpublished"));
   }
 
   function remove(course) {
-    courses.deleteCourse(course.id);
+    if (!courses.isAuthoringSupported) return;
+    courses.deleteCourse?.(course.id);
     setConfirmingId(null);
     setToast(t("studio.toasts.deleted"));
   }
@@ -237,11 +257,20 @@ export function StudioPanel({ query = "" }) {
               <p className="studio-hero__subtitle">{t("studio.subtitle")}</p>
             </div>
           </div>
-          <Link to={newCoursePath()} className="studio-button studio-button--primary studio-button--big">
-            <Icon name="plus" size={18} strokeWidth={2.5} />
-            {t("studio.newCourse")}
-          </Link>
+          {courses.isAuthoringSupported && (
+            <Link to={newCoursePath()} className="studio-button studio-button--primary studio-button--big">
+              <Icon name="plus" size={18} strokeWidth={2.5} />
+              {t("studio.newCourse")}
+            </Link>
+          )}
         </header>
+
+        {!courses.isAuthoringSupported && (
+          <p className="community-disclaimer">
+            <Icon name="flag" size={16} />
+            <span>{t("community.courses.authoringUnsupported")}</span>
+          </p>
+        )}
 
         {/* الأرقام */}
         <ul className="studio-stats">
@@ -284,11 +313,13 @@ export function StudioPanel({ query = "" }) {
               <Icon name="graduation" size={34} />
             </span>
             <h2>{t("studio.empty.title")}</h2>
-            <p>{t("studio.empty.text")}</p>
-            <Link to={newCoursePath()} className="studio-button studio-button--primary studio-button--big">
-              <Icon name="plus" size={18} strokeWidth={2.5} />
-              {t("studio.newCourse")}
-            </Link>
+            <p>{t(courses.isAuthoringSupported ? "studio.empty.text" : "community.courses.authoringUnsupported")}</p>
+            {courses.isAuthoringSupported && (
+              <Link to={newCoursePath()} className="studio-button studio-button--primary studio-button--big">
+                <Icon name="plus" size={18} strokeWidth={2.5} />
+                {t("studio.newCourse")}
+              </Link>
+            )}
           </div>
         ) : (
           <>
@@ -314,6 +345,7 @@ export function StudioPanel({ query = "" }) {
                   <StudioCourseRow
                     key={course.id}
                     course={course}
+                    isAuthoringSupported={courses.isAuthoringSupported}
                     isConfirming={confirmingId === course.id}
                     onAskDelete={() => setConfirmingId(course.id)}
                     onDelete={() => remove(course)}

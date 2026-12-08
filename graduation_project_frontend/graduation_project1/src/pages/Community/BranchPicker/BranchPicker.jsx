@@ -6,6 +6,8 @@ import Icon from "../../../components/Icon/Icon.jsx";
 import CommunityIcon from "../../../components/CommunityIcon/CommunityIcon.jsx";
 import JoinButton from "../JoinButton/JoinButton.jsx";
 import { communityPath, localName } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
+import { extractCommunityError, translateCommunityMessage } from "../../../api/communityErrors.js";
 import "./BranchPicker.css";
 
 // البحث بيظهر لما الفروع تكثر
@@ -132,11 +134,59 @@ export function BranchList({ community, selected, onChange, canOpen = false, onO
 function BranchPicker({ community, onClose }) {
   const { t, i18n } = useTranslation();
   const { memberships } = useOutletContext();
+  const serverCommunities = useServerCommunities();
   const name = localName(community, i18n.resolvedLanguage);
   const isJoined = memberships.isJoined(community.id);
   const [selected, setSelected] = useState(() => memberships.joinedBranchesOf(community.id));
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [branchesLoading, setBranchesLoading] = useState(false);
+  const [branchesError, setBranchesError] = useState("");
+  const serverBranches = serverCommunities.branchesByCommunity[community.id];
+  const resolvedBranches = Array.isArray(serverBranches)
+    ? serverBranches
+    : Array.isArray(community.branches)
+      ? community.branches
+      : [];
+  const resolvedCommunity = { ...community, branches: resolvedBranches };
   const branchesLabel = t("branches.count", { count: selected.length });
+
+  useEffect(() => {
+    setSelected(memberships.joinedBranchesOf(community.id));
+  }, [community.id, memberships]);
+
+  function reloadBranches() {
+    setBranchesLoading(true);
+    setBranchesError("");
+    serverCommunities
+      .loadBranches(community.id, { force: true })
+      .catch((err) => {
+        setBranchesError(translateCommunityMessage(t, extractCommunityError(err).formError));
+      })
+      .finally(() => {
+        setBranchesLoading(false);
+      });
+  }
+
+  const { loadBranches } = serverCommunities;
+  useEffect(() => {
+    if (Array.isArray(serverBranches) || (community.branchCount ?? 0) === 0) return;
+    let active = true;
+    setBranchesLoading(true);
+    setBranchesError("");
+    loadBranches(community.id)
+      .catch((err) => {
+        if (!active) return;
+        setBranchesError(translateCommunityMessage(t, extractCommunityError(err).formError));
+      })
+      .finally(() => {
+        if (active) setBranchesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [community.branchCount, community.id, loadBranches, serverBranches, t]);
 
   // الإغلاق بـ Escape، والصفحة ورا ما بتنزل والنافذة مفتوحة
   useEffect(() => {
@@ -159,18 +209,36 @@ function BranchPicker({ community, onClose }) {
     return () => clearTimeout(timer);
   }, [isConfirmingLeave]);
 
-  function save() {
-    memberships.setCommunityBranches(community.id, selected);
-    onClose();
+  async function save() {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      await memberships.setCommunityBranches(community.id, selected);
+      onClose();
+    } catch (err) {
+      setSaveError(translateCommunityMessage(t, extractCommunityError(err).formError));
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  function leave() {
-    memberships.toggleCommunity(community.id);
-    onClose();
+  async function leave() {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError("");
+    try {
+      await memberships.leaveCommunity(community.id);
+      onClose();
+    } catch (err) {
+      setSaveError(translateCommunityMessage(t, extractCommunityError(err).formError));
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return createPortal(
-    <div className="branch-picker" onClick={onClose}>
+    <div className="branch-picker" onClick={isSaving ? undefined : onClose}>
       <div
         className="branch-picker__box"
         role="dialog"
@@ -181,7 +249,7 @@ function BranchPicker({ community, onClose }) {
       >
         <header className="branch-picker__head">
           <span className="branch-picker__icon" aria-hidden="true">
-            <CommunityIcon name={community.id} size={22} />
+            <CommunityIcon name={community.icon ?? community.id} size={22} />
           </span>
           <div>
             <h2 id="branch-picker-title">
@@ -189,14 +257,39 @@ function BranchPicker({ community, onClose }) {
             </h2>
             <p>{t(isJoined ? "branches.manageText" : "branches.joinText")}</p>
           </div>
-          <button type="button" className="branch-picker__close" aria-label={t("branches.close")} onClick={onClose}>
+          <button
+            type="button"
+            className="branch-picker__close"
+            aria-label={t("branches.close")}
+            disabled={isSaving}
+            onClick={onClose}
+          >
             <Icon name="x" size={18} />
           </button>
         </header>
 
         <div className="branch-picker__body">
-          <BranchList community={community} selected={selected} onChange={setSelected} canOpen onOpen={onClose} />
+          {branchesLoading ? (
+            <p className="branch-list__empty">{t("community.server.loadingBranches")}</p>
+          ) : branchesError ? (
+            <div className="branch-list__empty" role="alert">
+              <p>{branchesError}</p>
+              <button type="button" className="branch-picker__button" onClick={reloadBranches}>
+                {t("community.server.retry")}
+              </button>
+            </div>
+          ) : resolvedBranches.length > 0 ? (
+            <BranchList community={resolvedCommunity} selected={selected} onChange={setSelected} canOpen onOpen={onClose} />
+          ) : (
+            <p className="branch-list__empty">{t("community.server.noBranches")}</p>
+          )}
         </div>
+
+        {saveError && (
+          <p className="branch-picker__hint" role="alert" style={{ color: "var(--color-danger, #dc2626)" }}>
+            {saveError}
+          </p>
+        )}
 
         {selected.length === 0 && (
           <p className="branch-picker__hint">
@@ -210,20 +303,28 @@ function BranchPicker({ community, onClose }) {
             <button
               type="button"
               className={`branch-picker__leave ${isConfirmingLeave ? "is-confirming" : ""}`}
+              disabled={isSaving}
               onClick={isConfirmingLeave ? leave : () => setIsConfirmingLeave(true)}
             >
               {t(isConfirmingLeave ? "branches.confirmLeave" : "branches.leave")}
             </button>
           )}
-          <button type="button" className="branch-picker__button" onClick={onClose}>
+          <button type="button" className="branch-picker__button" disabled={isSaving} onClick={onClose}>
             {t("branches.cancel")}
           </button>
-          <button type="button" className="branch-picker__button branch-picker__button--primary" onClick={save}>
-            {isJoined
-              ? t("branches.save")
-              : selected.length > 0
-                ? t("branches.joinWith", { branches: branchesLabel })
-                : t("branches.joinOnly")}
+          <button
+            type="button"
+            className="branch-picker__button branch-picker__button--primary"
+            disabled={isSaving || branchesLoading}
+            onClick={save}
+          >
+            {isSaving
+              ? t("community.server.saving")
+              : isJoined
+                ? t("branches.save")
+                : selected.length > 0
+                  ? t("branches.joinWith", { branches: branchesLabel })
+                  : t("branches.joinOnly")}
           </button>
         </footer>
       </div>
@@ -244,14 +345,19 @@ export function CommunityJoinButton({ community, size, onPick }) {
   const { memberships } = useOutletContext();
   const name = localName(community, i18n.resolvedLanguage);
   const isJoined = memberships.isJoined(community.id);
+  const isMutating = memberships.isMutating(community.id);
+  const branchTotal = Math.max(community.branchCount ?? 0, community.branches?.length ?? 0);
 
-  if (community.branches.length === 0) {
+  if (branchTotal === 0) {
     return (
       <JoinButton
         size={size}
         isJoined={isJoined}
+        disabled={isMutating}
         label={t(isJoined ? "community.join.leaveNamed" : "community.join.joinNamed", { name })}
-        onToggle={() => memberships.toggleCommunity(community.id)}
+        onToggle={() => {
+          Promise.resolve(memberships.toggleCommunity(community.id)).catch(() => {});
+        }}
       />
     );
   }
@@ -261,6 +367,7 @@ export function CommunityJoinButton({ community, size, onPick }) {
       <JoinButton
         size={size}
         isJoined={false}
+        disabled={isMutating}
         label={t("community.join.joinNamed", { name })}
         onToggle={onPick}
       />
@@ -274,6 +381,7 @@ export function CommunityJoinButton({ community, size, onPick }) {
       type="button"
       className={`join-manage ${size === "small" ? "join-manage--small" : ""}`}
       aria-label={t("branches.manageLabel", { name })}
+      disabled={isMutating}
       onClick={(event) => {
         // داخل بطاقة قابلة للضغط: الزر لا يفتح البطاقة
         event.preventDefault();

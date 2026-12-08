@@ -3,7 +3,7 @@ import "./StreamThumb.css";
 
 // لقطة من الفيديو عند ثانية مختلفة لكل بث (حتى لا تتشابه الواجهات)
 function frameTime(id) {
-  const sum = [...id].reduce((total, char) => total + char.charCodeAt(0), 0);
+  const sum = [...String(id ?? "")].reduce((total, char) => total + char.charCodeAt(0), 0);
   return 1 + (sum % 3);
 }
 

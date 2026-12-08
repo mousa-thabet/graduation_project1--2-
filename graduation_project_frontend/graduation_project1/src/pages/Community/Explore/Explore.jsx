@@ -4,7 +4,9 @@ import { Link, useOutletContext } from "react-router";
 import StudyHeader from "../../Study/StudyHeader/StudyHeader.jsx";
 import CommunityIcon from "../../../components/CommunityIcon/CommunityIcon.jsx";
 import BranchPicker, { CommunityJoinButton } from "../BranchPicker/BranchPicker.jsx";
-import { COMMUNITIES, GENERAL_ID, communityPath, localName } from "../../../data/communities.js";
+import { communityPath, localName } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
+import { translateCommunityMessage } from "../../../api/communityErrors.js";
 import { formatCount } from "../../../utils/format.js";
 import "./Explore.css";
 
@@ -13,17 +15,23 @@ const BRANCH_PREVIEW = 4;
 
 /**
  * المجتمعات: /community/explore
- * كل المسارات، والانضمام لأي مسار مع اختيار فروعه (نافذة فيها بحث، مش كل الفروع على البطاقة).
- * البطاقة بتعرض فروعي بالمسار (أو أول كم فرع إذا ما اخترت)، والباقي بنافذة الفروع.
+ * يعرض المجتمعات والفروع الفعلية من Backend مع إدارة العضويات.
  */
 function Explore() {
   const { t, i18n } = useTranslation();
-  const { feed } = useOutletContext();
-  const [picking, setPicking] = useState(null);
+  const { feed, memberships } = useOutletContext();
+  const serverCommunities = useServerCommunities();
+  const [pickingId, setPickingId] = useState(null);
   const language = i18n.resolvedLanguage;
 
-  // عدد المنشورات في كل مسار
+  const picking = pickingId
+    ? serverCommunities.communities.find((c) => c.id === pickingId) ?? null
+    : null;
+
   const postsIn = (communityId) => feed.posts.filter((post) => post.communityId === communityId).length;
+  const actionErrorText = memberships.actionError
+    ? translateCommunityMessage(t, memberships.actionError.formError)
+    : "";
 
   return (
     <>
@@ -31,50 +39,77 @@ function Explore() {
 
       <p className="explore__intro">{t("community.explore.intro")}</p>
 
-      <ul className="explore">
-        {COMMUNITIES.map((community) => {
-          return (
-            <li key={community.id} className="explore-card" style={{ "--track": community.color }}>
-              <Link to={communityPath(community.id)} className="explore-card__main">
-                <span className="explore-card__icon">
-                  <CommunityIcon name={community.id} size={26} />
-                </span>
+      {actionErrorText && (
+        <p className="explore__intro" role="alert" style={{ color: "var(--color-danger, #dc2626)" }}>
+          {actionErrorText}
+        </p>
+      )}
 
-                <span className="explore-card__text">
-                  <strong className="explore-card__name">{localName(community, language)}</strong>
-                  <span className="explore-card__description">
-                    {community.description[language] ?? community.description.en}
+      {serverCommunities.isLoading && serverCommunities.communities.length === 0 ? (
+        <p className="explore__intro">{t("community.server.loading")}</p>
+      ) : serverCommunities.error && serverCommunities.communities.length === 0 ? (
+        <div className="explore__intro" role="alert">
+          <p>{translateCommunityMessage(t, serverCommunities.error.formError)}</p>
+          <button
+            type="button"
+            className="explore-card__browse"
+            onClick={() => serverCommunities.reload().catch(() => {})}
+          >
+            {t("community.server.retry")}
+          </button>
+        </div>
+      ) : serverCommunities.communities.length === 0 ? (
+        <p className="explore__intro">{t("community.server.empty")}</p>
+      ) : (
+        <ul className="explore">
+          {serverCommunities.communities.map((community) => {
+            const loadedBranches = serverCommunities.branchesByCommunity[community.id] ?? community.branches ?? [];
+            const totalBranches = Math.max(community.branchCount ?? 0, loadedBranches.length);
+            const enrichedCommunity = { ...community, branches: loadedBranches };
+
+            return (
+              <li key={community.id} className="explore-card" style={{ "--track": community.color }}>
+                <Link to={communityPath(community.id)} className="explore-card__main">
+                  <span className="explore-card__icon">
+                    <CommunityIcon name={community.icon ?? community.id} size={26} />
                   </span>
-                  <span className="explore-card__stats">
-                    {t("community.membersCount", { value: formatCount(community.members, language) })}
-                    <span aria-hidden="true">·</span>
-                    {t("community.postsCount", { value: postsIn(community.id) })}
-                    {community.id === GENERAL_ID && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        {t("community.welcome.generalNote")}
-                      </>
-                    )}
+
+                  <span className="explore-card__text">
+                    <strong className="explore-card__name">{localName(community, language)}</strong>
+                    <span className="explore-card__description">
+                      {community.description[language] ?? community.description.en ?? community.description.ar}
+                    </span>
+                    <span className="explore-card__stats">
+                      {t("community.membersCount", {
+                        value: formatCount(community.memberCount ?? community.members ?? 0, language),
+                      })}
+                      <span aria-hidden="true">·</span>
+                      {t("community.postsCount", { value: postsIn(community.id) })}
+                      {community.isGeneral && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          {t("community.welcome.generalNote")}
+                        </>
+                      )}
+                    </span>
                   </span>
-                </span>
-              </Link>
+                </Link>
 
-              <div className="explore-card__join">
-                <CommunityJoinButton community={community} onPick={() => setPicking(community)} />
-              </div>
+                <div className="explore-card__join">
+                  <CommunityJoinButton community={enrichedCommunity} onPick={() => setPickingId(community.id)} />
+                </div>
 
-              {/* الفروع: فروعي (أو أول كم فرع)، والباقي بنافذة الفروع */}
-              {community.branches.length > 0 && (
-                <BranchPreview community={community} onBrowse={() => setPicking(community)} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                {totalBranches > 0 && (
+                  <BranchPreview community={enrichedCommunity} totalBranches={totalBranches} onBrowse={() => setPickingId(community.id)} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      {picking && <BranchPicker community={picking} onClose={() => setPicking(null)} />}
+      {picking && <BranchPicker community={picking} onClose={() => setPickingId(null)} />}
 
-      {/* اقتراح فرع جديد (لأصحاب الشارات) */}
       <Link to="/community/branch-requests" className="explore-badges">
         <span className="explore-badges__icon">
           <CommunityIcon name="branch" size={24} />
@@ -85,7 +120,6 @@ function Explore() {
         </span>
       </Link>
 
-      {/* الشارات */}
       <Link to="/community/badges" className="explore-badges">
         <span className="explore-badges__icon">
           <CommunityIcon name="badge" size={24} />
@@ -99,25 +133,36 @@ function Explore() {
   );
 }
 
-/**
- * سطر فروع المسار بالبطاقة: عددها، فروعي فيه (أو أول كم فرع)، و"+5"، وزر "تصفّح الفروع".
- * ما بيكبر مهما زادت الفروع.
- */
-function BranchPreview({ community, onBrowse }) {
+function BranchPreview({ community, totalBranches, onBrowse }) {
   const { t, i18n } = useTranslation();
   const { memberships } = useOutletContext();
   const language = i18n.resolvedLanguage;
   const joinedIds = memberships.joinedBranchesOf(community.id);
-  const joined = community.branches.filter((branch) => joinedIds.includes(branch.id));
-  // إذا ما اخترت فروع: أول كم فرع كعيّنة (باهتة)
-  const shown = (joined.length > 0 ? joined : community.branches).slice(0, BRANCH_PREVIEW);
-  const rest = (joined.length > 0 ? joined.length : community.branches.length) - shown.length;
+
+  // بناء معاينة الفروع المنضم لها من الكتالوج أو من membership DTOs
+  const joinedFromMembership = (memberships.branchMemberships ?? [])
+    .filter((m) => m.communityId === community.id)
+    .map((m) => ({
+      id: m.branchId,
+      communityId: m.communityId,
+      name: { ar: m.branchNameAr ?? "", en: m.branchNameEn ?? "" },
+    }));
+
+  const pool =
+    community.branches.length > 0
+      ? joinedIds.length > 0
+        ? community.branches.filter((branch) => joinedIds.includes(branch.id))
+        : community.branches
+      : joinedFromMembership;
+
+  const shown = pool.slice(0, BRANCH_PREVIEW);
+  const restCount = (joinedIds.length > 0 ? joinedIds.length : totalBranches) - shown.length;
 
   return (
     <div className="explore-card__branches">
       <span className="explore-card__branches-count">
         <CommunityIcon name="branch" size={15} />
-        {t("branches.count", { count: community.branches.length })}
+        {t("branches.count", { count: totalBranches })}
       </span>
 
       {shown.map((branch) => (
@@ -130,7 +175,7 @@ function BranchPreview({ community, onBrowse }) {
           {localName(branch, language)}
         </Link>
       ))}
-      {rest > 0 && <span className="explore-chip explore-chip--more">{t("branches.more", { count: rest })}</span>}
+      {restCount > 0 && <span className="explore-chip explore-chip--more">{t("branches.more", { count: restCount })}</span>}
 
       <button type="button" className="explore-card__browse" onClick={onBrowse}>
         {t(memberships.isJoined(community.id) ? "branches.manage" : "branches.browse")}

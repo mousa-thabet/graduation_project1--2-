@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useOutletContext, useSearchParams } from "react-router";
 import Icon from "../../../components/Icon/Icon.jsx";
@@ -13,6 +13,10 @@ import BranchPicker, { CommunityJoinButton } from "../BranchPicker/BranchPicker.
 import { communityPath, findBranch, findCommunity, localName } from "../../../data/communities.js";
 import { communityProfilePath } from "../../../data/communityPeople.js";
 import { SEARCH_FILTERS, getCommunityPeople, getTopTags, searchCommunity } from "../../../utils/communitySearch.js";
+import { mapBranchDto, mapCommunityDto, searchCommunitiesRequest } from "../../../api/communities.js";
+import { extractCommunityError, translateCommunityMessage } from "../../../api/communityErrors.js";
+import { useAuth } from "../../../hooks/useAuth.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
 import { formatCount, formatTimeAgo } from "../../../utils/format.js";
 // شكل مربع البحث والوسوم من صفحة بحث ادرس معي
 import "../../Study/Search/Search.css";
@@ -25,11 +29,11 @@ const PREVIEW = 3;
  * نتيجة منشور أو سؤال: النوع، المكان، النص مع تلوين الكلمات المطابقة، والكاتب.
  * onOpen: عند فتح النتيجة (لحفظ البحث في الأخيرة)
  */
-function PostResult({ post, query, onOpen }) {
+function PostResult({ post, query, onOpen, serverCommunities }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
-  const community = findCommunity(post.communityId);
-  const branch = findBranch(post.communityId, post.branchId);
+  const community = serverCommunities?.findCommunity(post.communityId) ?? findCommunity(post.communityId);
+  const branch = serverCommunities?.findBranch(post.communityId, post.branchId) ?? findBranch(post.communityId, post.branchId);
   const isQuestion = post.type === "question";
 
   return (
@@ -91,17 +95,77 @@ function CommunitySearch() {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
   const [searchParams, setSearchParams] = useSearchParams();
+  const { token } = useAuth();
+  const serverCommunities = useServerCommunities();
   const { feed, memberships, recentSearches, isFollowing, toggleFollow } = useOutletContext();
   // نافذة فروع المجتمع (لما تنضم لمجتمع من النتائج)
   const [picking, setPicking] = useState(null);
+  const [serverPlaces, setServerPlaces] = useState([]);
+  const [placesLoading, setPlacesLoading] = useState(false);
+  const [placesError, setPlacesError] = useState(null);
 
   const query = searchParams.get("q") ?? "";
   const filter = SEARCH_FILTERS.includes(searchParams.get("type")) ? searchParams.get("type") : "all";
   const term = query.trim();
 
-  const results = term
+  const { branchesByCommunity, findCommunity: findServerCommunity } = serverCommunities;
+  useEffect(() => {
+    if (!term) {
+      setServerPlaces([]);
+      setPlacesLoading(false);
+      setPlacesError(null);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setPlacesLoading(true);
+    setPlacesError(null);
+
+    const timer = setTimeout(() => {
+      searchCommunitiesRequest(term, { page: 1, pageSize: 20, token, signal: controller.signal })
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          const communityItems = (res?.communities?.items ?? []).map((dto) => ({
+            community: mapCommunityDto(dto, branchesByCommunity[dto.id] ?? []),
+            branch: null,
+          }));
+          const branchItems = (res?.branches?.items ?? []).map((dto) => {
+            const parent =
+              findServerCommunity(dto.communityId) ??
+              mapCommunityDto({
+                id: dto.communityId,
+                nameAr: dto.communityNameAr ?? "",
+                nameEn: dto.communityNameEn ?? "",
+              });
+            return {
+              community: parent,
+              branch: mapBranchDto(dto),
+            };
+          });
+          setServerPlaces([...communityItems, ...branchItems]);
+          setPlacesLoading(false);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          setServerPlaces([]);
+          setPlacesError(extractCommunityError(err));
+          setPlacesLoading(false);
+        });
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [branchesByCommunity, findServerCommunity, term, token]);
+
+  const localResults = term
     ? searchCommunity(term, { posts: feed.posts, people: getCommunityPeople(feed.posts) })
     : { ranked: [], questions: [], posts: [], people: [], communities: [] };
+  const results = {
+    ...localResults,
+    communities: serverPlaces,
+  };
   const counts = {
     all: results.questions.length + results.posts.length + results.people.length + results.communities.length,
     questions: results.questions.length,
@@ -215,7 +279,7 @@ function CommunitySearch() {
         </div>
       )}
 
-      {term && counts[filter] === 0 && (
+      {term && !placesLoading && counts[filter] === 0 && !(filter === "communities" && placesError) && (
         <EmptyState
           icon="search"
           title={t("community.search.noResults", { query: term })}
@@ -223,45 +287,55 @@ function CommunitySearch() {
         />
       )}
 
-      {/* المجتمعات والفروع */}
-      {term && (filter === "all" || filter === "communities") && placesToShow.length > 0 && (
+      {/* المجتمعات والفروع من الخادم */}
+      {term && (filter === "all" || filter === "communities") && (placesLoading || placesError || placesToShow.length > 0) && (
         <section className="search-group">
           <h2 className="search-group__title">{t("community.search.filters.communities")}</h2>
-          <ul>
-            {placesToShow.map(({ community, branch }) => {
-              const name = localName(branch ?? community, language);
-              const isJoined = branch
-                ? memberships.isBranchJoined(community.id, branch.id)
-                : memberships.isJoined(community.id);
+          {placesLoading && placesToShow.length === 0 ? (
+            <p className="search-start__tip">{t("community.server.searching")}</p>
+          ) : placesError && placesToShow.length === 0 ? (
+            <p className="search-start__tip" role="alert" style={{ color: "var(--color-danger, #dc2626)" }}>
+              {translateCommunityMessage(t, placesError.formError)}
+            </p>
+          ) : (
+            <ul>
+              {placesToShow.map(({ community, branch }) => {
+                const name = localName(branch ?? community, language);
+                const isJoined = branch
+                  ? memberships.isBranchJoined(community.id, branch.id)
+                  : memberships.isJoined(community.id);
 
-              return (
-                <li key={`${community.id}/${branch?.id ?? ""}`} className="search-place" style={{ "--track": community.color }}>
-                  <Link to={communityPath(community.id, branch?.id)} className="search-place__link" onClick={rememberSearch}>
-                    <span className="search-place__icon">
-                      <CommunityIcon name={branch ? "branch" : community.id} size={20} />
-                    </span>
-                    <span className="search-place__text">
-                      <strong>
-                        <Highlight text={name} query={term} />
-                      </strong>
-                      <span>{branch ? localName(community, language) : t("community.search.community")}</span>
-                    </span>
-                  </Link>
-                  {/* فرع: انضمام للفرع نفسه  •  مجتمع: انضمام مع اختيار الفروع */}
-                  {branch ? (
-                    <JoinButton
-                      size="small"
-                      isJoined={isJoined}
-                      label={isJoined ? t("community.join.leaveNamed", { name }) : t("community.join.joinNamed", { name })}
-                      onToggle={() => memberships.toggleBranch(community.id, branch.id)}
-                    />
-                  ) : (
-                    <CommunityJoinButton size="small" community={community} onPick={() => setPicking(community)} />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                return (
+                  <li key={`${community.id}/${branch?.id ?? ""}`} className="search-place" style={{ "--track": community.color }}>
+                    <Link to={communityPath(community.id, branch?.id)} className="search-place__link" onClick={rememberSearch}>
+                      <span className="search-place__icon">
+                        <CommunityIcon name={branch ? "branch" : community.icon ?? community.id} size={20} />
+                      </span>
+                      <span className="search-place__text">
+                        <strong>
+                          <Highlight text={name} query={term} />
+                        </strong>
+                        <span>{branch ? localName(community, language) : t("community.search.community")}</span>
+                      </span>
+                    </Link>
+                    {branch ? (
+                      <JoinButton
+                        size="small"
+                        isJoined={isJoined}
+                        disabled={memberships.isMutating(branch.id)}
+                        label={isJoined ? t("community.join.leaveNamed", { name }) : t("community.join.joinNamed", { name })}
+                        onToggle={() => {
+                          Promise.resolve(memberships.toggleBranch(community.id, branch.id)).catch(() => {});
+                        }}
+                      />
+                    ) : (
+                      <CommunityJoinButton size="small" community={community} onPick={() => setPicking(community)} />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {picking && <BranchPicker community={picking} onClose={() => setPicking(null)} />}
           {filter === "all" && results.communities.length > PREVIEW && (
             <button type="button" className="search-group__more" onClick={() => update({ type: "communities" })}>
@@ -324,7 +398,7 @@ function CommunitySearch() {
           <ul>
             {postsToShow.map((post) => (
               <li key={post.id}>
-                <PostResult post={post} query={term} onOpen={rememberSearch} />
+                <PostResult post={post} query={term} onOpen={rememberSearch} serverCommunities={serverCommunities} />
               </li>
             ))}
           </ul>

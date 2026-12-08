@@ -3,30 +3,39 @@ import { useTranslation } from "react-i18next";
 import Icon from "../../../../components/Icon/Icon.jsx";
 import Avatar from "../../../../components/Avatar/Avatar.jsx";
 import { formatDuration } from "../../../../utils/streams.js";
+import { extractStudyRoomError, translateStudyRoomMessage } from "../../../../api/studyRoomErrors.js";
 
 const MAX_MESSAGE = 200;
 
 /**
- * دردشة البث: تنفتح وقت الاستراحة فقط، ووقت التركيز تُقفل حتى لا تشتت أحدًا.
- * isOpen: الاستراحة الآن  •  secondsToOpen: الوقت الباقي حتى تنفتح
+ * دردشة غرفة الدراسة: تُفتح وقت الاستراحة، وتُغلق وقت التركيز أو عند انتهاء الغرفة.
  */
-function RoomChat({ messages, isOpen, secondsToOpen, onSend }) {
+function RoomChat({ messages, isOpen, isEnded = false, secondsToOpen = 0, onSend }) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const listRef = useRef(null);
 
-  // النزول لآخر رسالة كلما وصلت رسالة جديدة
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length]);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (!isOpen || text.trim() === "") return;
+    if (!isOpen || isSending || text.trim() === "") return;
 
-    onSend(text.trim());
-    setText("");
+    setIsSending(true);
+    setSendError("");
+    try {
+      await onSend(text.trim());
+      setText("");
+    } catch (err) {
+      setSendError(translateStudyRoomMessage(t, extractStudyRoomError(err).formError));
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -40,15 +49,14 @@ function RoomChat({ messages, isOpen, secondsToOpen, onSend }) {
               <Avatar person={message.author} />
             </span>
             <div className="room-message__body">
-              <strong dir="auto">{message.author.name}</strong>
+              <strong dir="auto">{message.author?.name || ""}</strong>
               <p>{message.text}</p>
             </div>
           </li>
         ))}
       </ul>
 
-      {/* وقت التركيز: الدردشة مقفلة مع العدّ التنازلي */}
-      {!isOpen && (
+      {!isOpen && !isEnded && (
         <div className="room-chat__locked">
           <Icon name="lock" size={16} />
           <span>{t("studyApp.streams.room.chatLocked")}</span>
@@ -58,20 +66,29 @@ function RoomChat({ messages, isOpen, secondsToOpen, onSend }) {
         </div>
       )}
 
+      {sendError && (
+        <p role="alert" style={{ padding: "4px 12px", color: "var(--color-danger, #dc2626)", fontSize: "13px" }}>
+          {sendError}
+        </p>
+      )}
+
       <form className="room-chat__form" onSubmit={handleSubmit}>
         <input
           type="text"
           value={text}
           maxLength={MAX_MESSAGE}
-          disabled={!isOpen}
+          disabled={!isOpen || isSending}
           placeholder={t("studyApp.streams.room.chatPlaceholder")}
           aria-label={t("studyApp.streams.room.chatPlaceholder")}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (sendError) setSendError("");
+          }}
         />
         <button
           type="submit"
           aria-label={t("studyApp.streams.room.send")}
-          disabled={!isOpen || text.trim() === ""}
+          disabled={!isOpen || isSending || text.trim() === ""}
         >
           <Icon name="send" size={18} />
         </button>

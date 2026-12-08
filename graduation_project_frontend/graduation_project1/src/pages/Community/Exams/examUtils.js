@@ -1,11 +1,23 @@
 // أدوات مشتركة بين صفحات الامتحانات
 
-// رابط امتحان
-export const examPath = (id) => `/community/exams/${id}`;
+// رابط امتحان (أو محاولة/نتيجة معيّنة اختياريًا)
+export const examPath = (id, attemptId) =>
+  attemptId ? `/community/exams/${id}?attemptId=${encodeURIComponent(attemptId)}` : `/community/exams/${id}`;
 
-// قسم إنشاء امتحان (لأصحاب شارة القيمة العلمية)، والتعديل بنفس الصفحة
+// قسم إنشاء امتحان
 export const CREATE_EXAM_PATH = "/community/create-exam";
 export const editExamPath = (id) => `${CREATE_EXAM_PATH}/${id}`;
+
+// عدد الأسئلة
+export const questionCountOf = (exam) => {
+  if (typeof exam?.questionCount === "number") return exam.questionCount;
+  if (typeof exam?.totalQuestions === "number") return exam.totalQuestions;
+  return Array.isArray(exam?.questions) ? exam.questions.length : 0;
+};
+
+// مدة الامتحان بالدقائق
+export const durationMinutesOf = (exam) =>
+  Number(exam?.durationMinutes ?? exam?.duration ?? 0);
 
 // حروف الخيارات: أ ب ج د هـ (أو A B C D E بالإنجليزي)
 const LETTERS = {
@@ -18,4 +30,10 @@ export function optionLetter(index, language) {
 }
 
 // نسبة العلامة المئوية
-export const percentOf = ({ score, total }) => (total > 0 ? Math.round((score / total) * 100) : 0);
+export const percentOf = ({ score, total, totalQuestions, percentage }) => {
+  if (typeof percentage === "number" && !Number.isNaN(percentage)) {
+    return Math.round(percentage);
+  }
+  const denom = Number(total ?? totalQuestions ?? 0);
+  return denom > 0 ? Math.round((Number(score ?? 0) / denom) * 100) : 0;
+};

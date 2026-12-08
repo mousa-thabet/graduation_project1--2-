@@ -860,6 +860,18 @@ function CourseEditorPage() {
   const { courses, badges } = useOutletContext();
   const editing = courseId ? courses.findCourse(courseId) : null;
 
+  if (!courses.isAuthoringSupported) {
+    return (
+      <div className="studio">
+        <EmptyState icon="lock" title={t("studio.title")} text={t("community.courses.authoringUnsupported")}>
+          <Link to="/community/courses" className="search-clear">
+            {t("community.nav.courses")}
+          </Link>
+        </EmptyState>
+      </div>
+    );
+  }
+
   // بدون شارة القيمة العلمية: ما بيقدر ينشر دورة
   if (!badges.isScholar) {
     return (

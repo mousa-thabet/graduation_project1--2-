@@ -6,7 +6,13 @@ import { findBranch, findCommunity } from "../data/communities.js";
 function placeNames(item) {
   const community = findCommunity(item.communityId);
   const branch = findBranch(item.communityId, item.branchId);
-  return [community, branch].filter(Boolean).flatMap((place) => Object.values(place.name));
+  return [
+    item.communityNameAr,
+    item.communityNameEn,
+    item.branchNameAr,
+    item.branchNameEn,
+    ...[community, branch].filter(Boolean).flatMap((place) => Object.values(place.name)),
+  ].filter(Boolean);
 }
 
 /**

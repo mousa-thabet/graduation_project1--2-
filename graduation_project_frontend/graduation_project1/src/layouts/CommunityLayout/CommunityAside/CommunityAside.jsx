@@ -41,7 +41,7 @@ function CommunityAside({ posts, memberships, recentSearches, label, isFollowing
                 style={{ "--track": community.color }}
               >
                 <span className="aside-community__icon">
-                  <CommunityIcon name={community.id} size={18} />
+                  <CommunityIcon name={community.icon ?? community.id} size={18} />
                 </span>
                 <span className="aside-community__name">{localName(community, language)}</span>
               </Link>

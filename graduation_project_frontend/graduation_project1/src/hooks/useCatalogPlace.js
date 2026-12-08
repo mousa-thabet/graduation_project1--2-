@@ -20,7 +20,10 @@ export function useCatalogPlace(items, memberships) {
   const filtered = items.filter((item) => inCommunity(item) && inBranch(item));
 
   // فروع المجتمع المختار: اللي انضممت لها، أو اللي فيها عناصر (مثل امتحاناتي)
-  const community = communityId === "all" ? null : findCommunity(communityId);
+  const community =
+    communityId === "all"
+      ? null
+      : memberships.myCommunities.find((item) => item.id === communityId) ?? findCommunity(communityId);
   const branches = (community?.branches ?? []).filter(
     (branch) =>
       memberships.isBranchJoined(communityId, branch.id) ||

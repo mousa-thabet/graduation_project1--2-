@@ -8,19 +8,16 @@ import { formatDuration, getRoomTimer } from "../../../utils/streams.js";
 import "./LiveWidget.css";
 
 /**
- * "أنت في بث": بطاقة صغيرة عائمة تظهر في باقي الصفحات وأنت داخل بث.
- * الضغط عليها يرجعك للبث، والزر يخرجك منه (أو ينهيه إن كان بثك).
- * isStacked: جلستي شغالة أيضًا، فنرفع البطاقة فوق مؤقت الجلسة
+ * "أنت في غرفة دراسة": بطاقة صغيرة عائمة تظهر أثناء وجودك في غرفة دراسة نشطة.
  */
 function LiveWidget({ streams, isStacked }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [isConfirming, setIsConfirming] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
   const room = streams.activeRoom;
   const now = useNow();
-  const timer = getRoomTimer(room, now);
 
-  // "متأكد؟" ترجع لطبيعتها بعد ثوانٍ
   useEffect(() => {
     if (!isConfirming) return;
 
@@ -28,9 +25,20 @@ function LiveWidget({ streams, isStacked }) {
     return () => clearTimeout(timeout);
   }, [isConfirming]);
 
-  function handleExit() {
+  if (!room) return null;
+  const timer = getRoomTimer(room, now);
+
+  async function handleExit() {
+    if (isExiting) return;
     if (!room.isMine) {
-      streams.leave();
+      setIsExiting(true);
+      try {
+        await streams.leave();
+      } catch {
+        // يعرض الحالة في الغرفة
+      } finally {
+        setIsExiting(false);
+      }
       return;
     }
 
@@ -39,8 +47,15 @@ function LiveWidget({ streams, isStacked }) {
       return;
     }
 
-    const recordingId = streams.endStream();
-    if (recordingId) navigate(`/study/streams/replay/${recordingId}`);
+    setIsExiting(true);
+    try {
+      await streams.endStream();
+      navigate("/study/streams");
+    } catch {
+      setIsConfirming(false);
+    } finally {
+      setIsExiting(false);
+    }
   }
 
   return (
@@ -61,6 +76,7 @@ function LiveWidget({ streams, isStacked }) {
         className={`live-widget__exit ${isConfirming ? "is-confirming" : ""}`}
         aria-label={room.isMine ? t("studyApp.streams.room.end") : t("studyApp.streams.room.leave")}
         title={room.isMine ? t("studyApp.streams.room.end") : t("studyApp.streams.room.leave")}
+        disabled={isExiting}
         onClick={handleExit}
       >
         {isConfirming ? t("studyApp.streams.room.confirmEnd") : <Icon name={room.isMine ? "x" : "logOut"} size={18} />}

@@ -8,15 +8,16 @@ import { formatDuration, getRoomTimer } from "../../../../utils/streams.js";
 import "./StreamCard.css";
 
 /**
- * بطاقة بث مثل يوتيوب: صورة الواجهة، ثم صاحب البث والعنوان.
- * مباشر: المؤقت المشترك وعدد المشاهدين  •  مسجّل: المدة والمشاهدات
- * stream: البث أو التسجيل  •  isLive: مباشر أم مسجّل  •  now: الوقت الحالي (للمؤقت)
+ * بطاقة غرفة دراسة: صورة افتراضية/واجهة، وصاحب الغرفة والعنوان والمؤقت المشترك.
  */
 function StreamCard({ stream, isLive, now }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
   const timer = isLive ? getRoomTimer(stream, now) : null;
-  const path = isLive ? `/study/streams/live/${stream.id}` : `/study/streams/replay/${stream.id}`;
+  const path =
+    isLive || stream.isServerEnded
+      ? `/study/streams/live/${stream.id}`
+      : `/study/streams/replay/${stream.id}`;
 
   return (
     <Link to={path} className={`stream-card ${stream.isMine ? "is-mine" : ""}`}>
@@ -26,7 +27,7 @@ function StreamCard({ stream, isLive, now }) {
             <span className="stream-badge stream-badge--live">{t("studyApp.streams.live")}</span>
             <span className="stream-card__viewers">
               <Icon name="eye" size={14} />
-              {formatCount(stream.viewers, language)}
+              {formatCount(stream.activeParticipantCount ?? stream.viewers ?? 0, language)}
             </span>
             <span className={`stream-card__timer is-${timer.phase}`}>
               {t(`studyApp.streams.phases.${timer.phase}`)} ·{" "}
@@ -36,11 +37,13 @@ function StreamCard({ stream, isLive, now }) {
         ) : (
           <>
             <span className="stream-card__play" aria-hidden="true">
-              <Icon name="play" size={22} />
+              <Icon name={stream.isServerEnded ? "radio" : "play"} size={22} />
             </span>
-            <span className="stream-card__duration" dir="ltr">
-              {formatDuration(Math.round(stream.duration * 60))}
-            </span>
+            {stream.duration > 0 && (
+              <span className="stream-card__duration" dir="ltr">
+                {formatDuration(Math.round(stream.duration * 60))}
+              </span>
+            )}
           </>
         )}
 
@@ -49,7 +52,6 @@ function StreamCard({ stream, isLive, now }) {
         )}
       </StreamThumb>
 
-      {/* المعلومات */}
       <div className="stream-card__body">
         <span className="stream-card__avatar" aria-hidden="true">
           <Avatar person={stream.host} />
@@ -59,10 +61,20 @@ function StreamCard({ stream, isLive, now }) {
             {stream.title}
           </strong>
           <span className="stream-card__meta">
-            <bdi>{stream.host.name}</bdi> ·{" "}
-            {isLive
-              ? t("studyApp.streams.plan", { focus: stream.timer.focus, break: stream.timer.break })
-              : `${t("studyApp.streams.views", { count: stream.views })} · ${formatTimeAgo(stream.endedAt, language)}`}
+            {stream.host?.name && (
+              <>
+                <bdi>{stream.host.name}</bdi> ·{" "}
+              </>
+            )}
+            {isLive || stream.isServerEnded
+              ? t("studyApp.streams.plan", {
+                  focus: stream.timer?.focus ?? stream.focusMinutes ?? 25,
+                  break: stream.timer?.break ?? stream.breakMinutes ?? 5,
+                })
+              : `${t("studyApp.streams.views", { count: stream.views ?? 0 })} · ${formatTimeAgo(stream.endedAt, language)}`}
+            {!isLive && stream.isServerEnded && stream.endedAt && (
+              <> · {formatTimeAgo(stream.endedAt, language)}</>
+            )}
           </span>
         </div>
       </div>

@@ -149,16 +149,34 @@
       "plan": "My Plan"
     },
     "markAll": "Mark all as read",
+    "unreadOnly": "Unread only",
+    "loading": "Loading notifications...",
+    "loadMore": "Load more",
+    "retry": "Retry",
     "empty": "No notifications yet",
-    "emptyText": "When someone interacts with you or a task is due, you'll see it here.",
+    "emptyText": "When someone interacts with your posts or comments, you'll see it here.",
     "types": {
       "like": "<b>{{name}}</b> liked your post",
+      "postLike": "<b>{{name}}</b> liked your post: <t>{{title}}</t>",
+      "postComment": "<b>{{name}}</b> commented on your post: <t>{{title}}</t>",
+      "commentReply": "<b>{{name}}</b> replied to your comment: <t>{{title}}</t>",
+      "commentLike": "<b>{{name}}</b> liked your comment: <t>{{title}}</t>",
+      "pollVote": "<b>{{name}}</b> voted in your poll: <t>{{title}}</t>",
+      "general": "New notification from <b>{{name}}</b>: <t>{{title}}</t>",
       "follow": "<b>{{name}}</b> followed you",
       "mention": "<b>{{name}}</b> mentioned you in a post",
       "live": "<b>{{name}}</b> is live: <t>{{title}}</t>",
       "plan": "Reminder from My Plan: <b>{{task}}</b> starts in an hour",
       "soundApproved": "The admins <b>approved</b> your sound <t>{{title}}</t>. It is now in your session mixer 🎵",
       "soundRejected": "The admins <b>rejected</b> your sound <t>{{title}}</t>"
+    },
+    "serverErrors": {
+      "badRequest": "Invalid notification request parameters.",
+      "unauthorized": "Please sign in to view notifications.",
+      "forbidden": "You don't have access to this notification.",
+      "notFound": "Notification was not found.",
+      "serviceUnavailable": "Notifications service is temporarily unavailable. Try again later.",
+      "requestFailed": "Failed to load notifications, please try again."
     }
   },
   "session": {
@@ -366,6 +384,28 @@
     },
     "widget": {
       "open": "Back to the stream"
+    },
+    "loading": "Loading study rooms...",
+    "loadingRoom": "Loading study room...",
+    "creating": "Starting room...",
+    "ending": "Ending room...",
+    "joining": "Joining room...",
+    "retry": "Retry",
+    "endedTabLabel": "Ended",
+    "endedSummary": "Study room ended {{time}}",
+    "mediaUnsupportedNote": "Peer video streaming and server recording playback are not supported by the server yet; participants, mic/cam status, timer, and chat are synced.",
+    "replayUnsupported": "Server-side recording playback is not supported yet.",
+    "serverErrors": {
+      "badRequest": "Invalid study room request.",
+      "unauthorized": "Please sign in to access study rooms.",
+      "forbidden": "You don't have permission for this study room action.",
+      "hostOnly": "Only the room host can end this study room.",
+      "notParticipant": "You must join the study room first to view or send messages.",
+      "notFound": "Study room was not found.",
+      "roomEnded": "This study room has already ended.",
+      "conflict": "Room state conflict, please refresh.",
+      "serviceUnavailable": "Study rooms service is temporarily unavailable. Try again later.",
+      "requestFailed": "Study room request failed, please try again."
     }
   },
   "library": {

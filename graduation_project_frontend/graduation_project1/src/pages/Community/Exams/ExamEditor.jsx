@@ -1022,6 +1022,23 @@ function ExamEditorPage() {
   const { exams } = useOutletContext();
   const editing = examId ? exams.findExam(examId) : null;
 
+  if (!exams.isAuthoringSupported) {
+    return (
+      <>
+        <StudyHeader title={t("community.exams.create")} backTo="/community/exams" />
+        <EmptyState
+          icon="lock"
+          title={t("community.exams.create")}
+          text={t("community.exams.authoringUnsupported")}
+        >
+          <Link to="/community/exams" className="search-clear">
+            {t("community.nav.exams")}
+          </Link>
+        </EmptyState>
+      </>
+    );
+  }
+
   if (examId && !editing?.isMine) {
     return (
       <>

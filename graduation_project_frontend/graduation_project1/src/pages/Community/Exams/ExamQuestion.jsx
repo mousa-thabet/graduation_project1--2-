@@ -101,7 +101,8 @@ export function QuestionMedia({ question }) {
 function ExamQuestion({ question, index, chosen, onChoose, isReview }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
-  const isRight = chosen === question.answer;
+  const isRight =
+    typeof question.isCorrect === "boolean" ? question.isCorrect : chosen === question.answer;
 
   return (
     <div
@@ -117,21 +118,26 @@ function ExamQuestion({ question, index, chosen, onChoose, isReview }) {
       <QuestionMedia question={question} />
 
       <div className="exam-question__options">
-        {question.options.map((option, optionIndex) => {
-          const isChosen = chosen === optionIndex;
-          const isAnswer = question.answer === optionIndex;
+        {(question.options ?? []).map((option, optionIndex) => {
+          const isStringOption = typeof option === "string";
+          const optionId = isStringOption ? optionIndex : option.id;
+          const optionText = isStringOption ? option : option.text;
+          const isChosen = chosen === optionId;
+          const isAnswer = isStringOption
+            ? question.answer === optionIndex
+            : question.correctOptionId === optionId;
           let state = isChosen ? "is-chosen" : "";
           if (isReview && isAnswer) state = "is-answer";
           else if (isReview && isChosen) state = "is-mistake";
 
           return (
-            <label key={optionIndex} className={`exam-option ${state}`}>
+            <label key={optionId ?? optionIndex} className={`exam-option ${state}`}>
               <input
                 type="radio"
                 name={`question-${question.id}`}
                 checked={isChosen}
                 disabled={isReview}
-                onChange={() => onChoose(optionIndex)}
+                onChange={() => onChoose?.(optionId)}
               />
               <span className="exam-circle" aria-hidden="true">
                 {isReview && isAnswer ? (
@@ -142,14 +148,16 @@ function ExamQuestion({ question, index, chosen, onChoose, isReview }) {
                   optionLetter(optionIndex, language)
                 )}
               </span>
-              <span dir="auto">{option}</span>
+              <span dir="auto">{optionText}</span>
             </label>
           );
         })}
       </div>
 
       {/* ما جاوب على هاد السؤال */}
-      {isReview && chosen === null && <p className="exam-question__note">{t("community.exams.unanswered")}</p>}
+      {isReview && (chosen === null || chosen === undefined) && (
+        <p className="exam-question__note">{t("community.exams.unanswered")}</p>
+      )}
 
       {/* شرح الإجابة من صاحب الامتحان (بعد التسليم بس) */}
       {isReview && question.explanation && (

@@ -14,7 +14,7 @@ const MAX_TITLE = 80;
  * onStart({ title, thumbnail, planId, isRecorded, stream }): stream كاميرتي/مايكي أو null
  * withPlan: المؤقت المشترك (بثوث ادرس معي). بث التواصل بيستخدم نفس النافذة بدونه.
  */
-function GoLiveDialog({ onStart, onClose, withPlan = true }) {
+function GoLiveDialog({ onStart, onClose, withPlan = true, isSubmitting = false, submitError = "" }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
   // صورة الواجهة (data URL) أو null
@@ -122,6 +122,8 @@ function GoLiveDialog({ onStart, onClose, withPlan = true }) {
     handedOffRef.current = true;
     onStart({ title: title.trim(), thumbnail: finalThumbnail, planId, isRecorded, stream });
   }
+
+  const displayedError = submitError || error;
 
   return (
     <div className="go-live" onClick={onClose}>
@@ -279,19 +281,19 @@ function GoLiveDialog({ onStart, onClose, withPlan = true }) {
           />
         </label>
 
-        {error && (
+        {displayedError && (
           <p className="go-live__error" role="alert">
-            {error}
+            {displayedError}
           </p>
         )}
 
         <div className="go-live__actions">
-          <button type="button" className="go-live__cancel" onClick={onClose}>
+          <button type="button" className="go-live__cancel" disabled={isSubmitting} onClick={onClose}>
             {t("studyApp.streams.goLive.cancel")}
           </button>
-          <button type="submit" className="go-live__start">
+          <button type="submit" className="go-live__start" disabled={isSubmitting}>
             <span className="go-live__dot" aria-hidden="true" />
-            {t("studyApp.streams.goLive.start")}
+            {t(isSubmitting ? "studyApp.streams.creating" : "studyApp.streams.goLive.start")}
           </button>
         </div>
       </form>

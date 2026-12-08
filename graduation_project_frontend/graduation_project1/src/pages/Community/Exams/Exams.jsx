@@ -11,12 +11,14 @@ import { PostOrigin } from "../CommunityPostCard/CommunityPostCard.jsx";
 import CatalogSearch from "../CatalogSearch/CatalogSearch.jsx";
 import CatalogFilters, { ShowMoreButton } from "../CatalogSearch/CatalogFilters.jsx";
 import { findCommunity } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
+import { translateExamMessage } from "../../../api/examErrors.js";
 import { communityProfilePath } from "../../../data/communityPeople.js";
 import { formatTimeAgo } from "../../../utils/format.js";
 import { searchCatalog, sortCatalog } from "../../../utils/catalogSearch.js";
 import { usePaged } from "../../../hooks/usePaged.js";
 import { useCatalogPlace } from "../../../hooks/useCatalogPlace.js";
-import { CREATE_EXAM_PATH, examPath } from "./examUtils.js";
+import { CREATE_EXAM_PATH, durationMinutesOf, examPath, questionCountOf } from "./examUtils.js";
 import "../../Study/Search/Search.css";
 import "./Exams.css";
 
@@ -42,17 +44,26 @@ export function ExamAuthor({ author, isMine }) {
 }
 
 /**
- * بطاقة امتحان: المكان، العنوان، الكاتب، عدد الأسئلة والمدة، وعلامتي إن قدمته.
- * (تُستخدم كمان بتبويب "الامتحانات" بحساب التواصل)
+ * بطاقة امتحان: المكان، العنوان، الكاتب، عدد الأسئلة والمدة، وعلامتي إن قدّمته.
  */
 export function ExamCard({ exam, result, me }) {
   const { t, i18n } = useTranslation();
-  const community = findCommunity(exam.communityId);
+  const serverCommunities = useServerCommunities();
+  const community = serverCommunities.findCommunity(exam.communityId) ?? findCommunity(exam.communityId);
   const author = exam.isMine ? me : exam.author;
 
   return (
     <li className="exam-card" style={{ "--track": community?.color }}>
-      <PostOrigin post={{ communityId: exam.communityId, branchId: exam.branchId }} />
+      <PostOrigin
+        post={{
+          communityId: exam.communityId,
+          branchId: exam.branchId,
+          communityNameAr: exam.communityNameAr,
+          communityNameEn: exam.communityNameEn,
+          branchNameAr: exam.branchNameAr,
+          branchNameEn: exam.branchNameEn,
+        }}
+      />
 
       <Link to={examPath(exam.id)} className="exam-card__title" dir="auto">
         {exam.title}
@@ -64,22 +75,28 @@ export function ExamCard({ exam, result, me }) {
       )}
 
       <div className="exam-card__footer">
-        <ExamAuthor author={author} isMine={exam.isMine} />
+        {author?.name && <ExamAuthor author={author} isMine={exam.isMine} />}
 
         <span className="exam-card__meta">
           <Icon name="checkSquare" size={14} />
-          {t("community.exams.questionsCount", { count: exam.questions.length })}
+          {t("community.exams.questionsCount", { count: questionCountOf(exam) })}
           <span aria-hidden="true">·</span>
           <Icon name="clock" size={14} />
-          {t("community.exams.minutes", { count: exam.duration })}
-          <span aria-hidden="true">·</span>
-          {formatTimeAgo(exam.createdAt, i18n.resolvedLanguage)}
+          {t("community.exams.minutes", { count: durationMinutesOf(exam) })}
+          {exam.createdAt > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              {formatTimeAgo(exam.createdAt, i18n.resolvedLanguage)}
+            </>
+          )}
         </span>
 
-        {/* علامتي، أو زر البدء */}
         {result ? (
-          <Link to={examPath(exam.id)} className="exam-card__score">
-            {t("community.exams.score", { score: result.score, total: result.total })}
+          <Link to={examPath(exam.id, result.attemptId)} className="exam-card__score">
+            {t("community.exams.score", {
+              score: result.score,
+              total: result.total ?? result.totalQuestions ?? questionCountOf(exam),
+            })}
           </Link>
         ) : (
           <Link to={examPath(exam.id)} className="exam-card__start">
@@ -91,9 +108,6 @@ export function ExamCard({ exam, result, me }) {
   );
 }
 
-/**
- * زر إضافة امتحان: بأول تبويب "نشرتها" (لأصحاب شارة القيمة العلمية بس)
- */
 function CreateExamButton() {
   const { t } = useTranslation();
 
@@ -110,42 +124,38 @@ function CreateExamButton() {
   );
 }
 
-// نصوص الأسئلة والخيارات (حتى البحث يلاقي الامتحان من سؤال فيه)
-const examTexts = (exam) => exam.questions.flatMap((question) => [question.text, ...question.options]);
+const examTexts = (exam) =>
+  (exam.questions ?? []).flatMap((question) => [
+    question.text,
+    ...(question.options ?? []).map((option) => (typeof option === "string" ? option : option.text)),
+  ]);
 
 /**
  * قسم الامتحانات: /community/exams
- * بس امتحانات المجتمعات اللي أنا داخل فيها (وفروعها). حتى لو صاروا ألف امتحان بتلاقي اللي بدك ياه:
- * - البحث فوق برأس الصفحة الثابت (بيضل ظاهر، وزر "/" بيفتحه): بالعنوان، الكاتب، المجتمع، أو سؤال جواته
- * - فلتر المجتمع (قائمة منسدلة)، وبعد ما تختار مجتمع بيظهر جنبه فلتر الفروع، والترتيب
- * - القائمة بتنعرض 10 ورا 10 ("عرض المزيد") بدل ما ترسم ألف بطاقة مرة وحدة
- * إضافة امتحان: زر "أنشئ امتحان" بأول تبويب "نشرتها" (بيظهر لأصحاب شارة القيمة العلمية بس).
- * التبويب محفوظ بالرابط (?tab=mine) فبترجعله لو حدّثت الصفحة.
  */
 function Exams() {
   const { t } = useTranslation();
   const { exams, memberships, badges, me } = useOutletContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabs = badges.isScholar ? SCHOLAR_TABS : TABS;
-  // التبويب من الرابط، ولو مش مسموح (مثلًا "نشرتها" بدون شارة) بنرجع لـ "الكل"
   const requestedTab = searchParams.get("tab");
   const tab = tabs.includes(requestedTab) ? requestedTab : "all";
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("newest");
   const isSearching = query.trim() !== "";
 
-  // 1. بس امتحانات مجتمعاتي  2. التبويب  3. المجتمع والفرع المختارين  4. البحث أو الترتيب
-  const tabExams = exams.exams.filter(memberships.isInMyCommunities).filter((exam) => {
-    if (tab === "mine") return exam.isMine;
-    if (tab === "done") return Boolean(exams.results[exam.id]);
-    return true;
-  });
+  const tabExams =
+    tab === "done"
+      ? exams.doneExams
+      : tab === "mine"
+        ? exams.exams.filter((exam) => exam.isMine)
+        : exams.exams.filter(memberships.isInMyCommunities);
+
   const place = useCatalogPlace(tabExams, memberships);
   const results = isSearching
     ? searchCatalog(place.filtered, query, examTexts)
-    : sortCatalog(place.filtered, sort, (exam) => exam.duration);
+    : sortCatalog(place.filtered, sort, durationMinutesOf);
 
-  // أي تغيير بالبحث أو الفلاتر يرجّع القائمة لأول 10
   const paged = usePaged(results, [tab, query, place.key, sort].join("|"));
 
   function changeTab(next) {
@@ -153,10 +163,12 @@ function Exams() {
   }
 
   const emptyKey = tab === "all" ? "empty" : `empty${tab === "done" ? "Done" : "Mine"}`;
+  const activeLoading =
+    tab === "done" ? exams.isAttemptsLoading && !exams.attemptsLoaded : exams.isLoading && !exams.hasLoaded;
+  const activeError = tab === "done" ? exams.attemptsError ?? exams.error : exams.error;
 
   return (
     <>
-      {/* البحث جوا الرأس الثابت: بيضل ظاهر وإنت نازل بالقائمة */}
       <StudyHeader title={t("community.nav.exams")}>
         <CatalogSearch
           className="catalog-search--header"
@@ -167,8 +179,15 @@ function Exams() {
         <TypeTabs value={tab} onChange={changeTab} tabs={tabs} />
       </StudyHeader>
 
-      {/* نشرتها: زر إضافة امتحان جديد فوق امتحاناتي */}
-      {tab === "mine" && <CreateExamButton />}
+      {tab === "mine" &&
+        (exams.isAuthoringSupported ? (
+          <CreateExamButton />
+        ) : (
+          <p className="community-disclaimer">
+            <Icon name="flag" size={16} />
+            <span>{t("community.exams.authoringUnsupported")}</span>
+          </p>
+        ))}
 
       {tabExams.length > 0 && (
         <CatalogFilters
@@ -180,7 +199,26 @@ function Exams() {
         />
       )}
 
-      {results.length > 0 ? (
+      {activeLoading && tabExams.length === 0 ? (
+        <EmptyState icon="checkSquare" title={t("community.exams.loading")} />
+      ) : activeError && tabExams.length === 0 ? (
+        <EmptyState
+          icon="checkSquare"
+          title={t("community.exams.serverErrors.requestFailed")}
+          text={translateExamMessage(t, activeError.formError)}
+        >
+          <button
+            type="button"
+            className="search-clear"
+            onClick={() => {
+              exams.reload().catch(() => {});
+              exams.reloadAttempts().catch(() => {});
+            }}
+          >
+            {t("community.exams.retry")}
+          </button>
+        </EmptyState>
+      ) : results.length > 0 ? (
         <>
           <ul className="exams-list">
             {paged.visible.map((exam) => (
@@ -190,7 +228,6 @@ function Exams() {
           {paged.hasMore && <ShowMoreButton remaining={paged.remaining} onClick={paged.showMore} />}
         </>
       ) : tabExams.length > 0 ? (
-        // في امتحانات بس ما في ولا وحد مطابق للبحث أو للمجتمع والفرع المختارين
         <EmptyState
           icon="search"
           title={isSearching ? t("community.search.noResults", { query: query.trim() }) : t("community.catalog.noneHere")}
@@ -206,7 +243,6 @@ function Exams() {
         <EmptyState
           icon="checkSquare"
           title={t(`community.exams.${emptyKey}.title`)}
-          // نشرتها: زر الإضافة فوق بيكفي، فبس العنوان
           text={tab === "mine" ? null : t(`community.exams.${emptyKey}.text`)}
         />
       )}

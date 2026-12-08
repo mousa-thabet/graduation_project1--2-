@@ -23,6 +23,8 @@ import { useDrafts } from "../../hooks/useDrafts.js";
 import { useMemberships } from "../../hooks/useMemberships.js";
 import { useBadges } from "../../hooks/useBadges.js";
 import { useBranchRequests } from "../../hooks/useBranchRequests.js";
+import { useServerCommunities } from "../../hooks/useServerCommunities.js";
+import { translateCommunityMessage } from "../../api/communityErrors.js";
 import { useExams } from "../../hooks/useExams.js";
 import { useCourses } from "../../hooks/useCourses.js";
 import { useCommunityAlerts } from "../../hooks/useCommunityAlerts.js";
@@ -157,6 +159,7 @@ function CommunityLayout() {
   usePlacesSync();
   // نفس متابعات ادرس معي: اللي بتابعه بأي قسم بيبين بالثاني
   const following = useFollowing();
+  const serverCommunities = useServerCommunities();
   const memberships = useMemberships();
   const notifications = useNotifications();
   const profile = useProfile();
@@ -178,7 +181,7 @@ function CommunityLayout() {
   const badges = useBadges({
     onReviewed(request) {
       const isApproved = request.status === "approved";
-      const community = findCommunity(request.communityId);
+      const community = serverCommunities.findCommunity(request.communityId) ?? findCommunity(request.communityId);
 
       notifications.receive({
         type: isApproved ? "badgeApproved" : "badgeRejected",
@@ -193,9 +196,9 @@ function CommunityLayout() {
   const branchRequests = useBranchRequests({
     onReviewed(request) {
       const isApproved = request.status === "approved";
-      const community = findCommunity(request.communityId);
+      const community = serverCommunities.findCommunity(request.communityId) ?? findCommunity(request.communityId);
 
-      if (isApproved) memberships.toggleBranch(request.communityId, request.branchId);
+      if (isApproved) memberships.toggleBranch(request.communityId, request.branchId).catch(() => {});
 
       notifications.receive({
         type: isApproved ? "branchApproved" : "branchRejected",
@@ -234,11 +237,13 @@ function CommunityLayout() {
   const exams = {
     ...allExams,
     exams: allExams.exams.filter((exam) => !isHidden("exam", exam.id)),
+    doneExams: allExams.doneExams.filter((exam) => !isHidden("exam", exam.id)),
     findExam: (id) => (isHidden("exam", id) ? null : allExams.findExam(id)),
   };
   const courses = {
     ...allCourses,
     courses: allCourses.courses.filter((course) => !isHidden("course", course.id)),
+    enrolledCourses: allCourses.enrolledCourses.filter((course) => !isHidden("course", course.id)),
     findCourse: (id) => (isHidden("course", id) ? null : allCourses.findCourse(id)),
   };
 
@@ -405,6 +410,31 @@ function CommunityLayout() {
     moderation: { ...moderation, isAdmin },
     basePath: BASE_PATH,
   };
+
+  if (memberships.isLoading && !memberships.hasLoaded) {
+    return null;
+  }
+
+  if (memberships.error && memberships.joinedCommunities.length === 0 && !memberships.isOnboarded) {
+    return (
+      <div className="community-welcome-shell">
+        <div role="alert" style={{ padding: "32px 20px", textAlign: "center" }}>
+          <p>{translateCommunityMessage(t, memberships.error.formError)}</p>
+          <button
+            type="button"
+            className="welcome__next"
+            style={{ marginTop: "12px" }}
+            onClick={() => {
+              memberships.reload().catch(() => {});
+              serverCommunities.reload().catch(() => {});
+            }}
+          >
+            {t("community.server.retry")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // أول دخول: لازم يختار اهتماماته
   if (!memberships.isOnboarded && !isWelcome) return <Navigate to={`${BASE_PATH}/welcome`} replace />;
