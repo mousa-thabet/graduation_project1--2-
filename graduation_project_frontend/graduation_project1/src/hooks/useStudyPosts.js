@@ -220,6 +220,45 @@ function mergeUniqueById(existing, incoming, { prepend = false } = {}) {
   return order.map((id) => byId.get(id));
 }
 
+function runAbortableEffect(startRequest, { onSuccess, onError } = {}) {
+  const controller = new AbortController();
+  let isCancelled = false;
+  let hasStarted = false;
+
+  queueMicrotask(() => {
+    if (isCancelled) return;
+    hasStarted = true;
+
+    let requestPromise;
+    try {
+      requestPromise = Promise.resolve(startRequest(controller.signal));
+    } catch (err) {
+      if (!isCancelled && !controller.signal.aborted) {
+        onError?.(err);
+      }
+      return;
+    }
+
+    requestPromise.then(
+      (res) => {
+        if (isCancelled || controller.signal.aborted) return;
+        onSuccess?.(res);
+      },
+      (err) => {
+        if (isCancelled || controller.signal.aborted) return;
+        onError?.(err);
+      },
+    );
+  });
+
+  return () => {
+    isCancelled = true;
+    if (hasStarted && !controller.signal.aborted) {
+      controller.abort();
+    }
+  };
+}
+
 /**
  * إدارة المنشورات والتغذية والتعليقات والتفاعلات من الخادم الفعلي.
  * يحلّ مكان البيانات التجريبية وlocalStorage، دون حذف البيانات المحلية القديمة.
@@ -325,47 +364,44 @@ export function useStudyPosts({ section = "Study" } = {}) {
       return undefined;
     }
 
-    const controller = new AbortController();
-    getSavedPostsRequest({ page: 1, pageSize: 50 }, { token, signal: controller.signal })
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        const items = Array.isArray(res?.items) ? res.items : [];
-        setSavedRawPosts(items);
-        setSavedPostIds(new Set(items.map((item) => item.postId)));
-      })
-      .catch(() => {
+    return runAbortableEffect(
+      (signal) => getSavedPostsRequest({ page: 1, pageSize: 50 }, { token, signal }),
+      {
+        onSuccess(res) {
+          const items = Array.isArray(res?.items) ? res.items : [];
+          setSavedRawPosts(items);
+          setSavedPostIds(new Set(items.map((item) => item.postId)));
+        },
         // Silently ignore background saved-state hydration failure; Saved page handles explicit errors
-      });
-
-    return () => controller.abort();
+      },
+    );
   }, [token, reloadTick]);
 
   // Fetch active list (page 1)
   useEffect(() => {
-    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
 
-    fetchPostsPage(1, controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        const items = Array.isArray(res?.items) ? res.items : [];
-        setRawPosts(items);
-        setPageInfo({
-          page: res?.page ?? 1,
-          totalPages: res?.totalPages ?? 0,
-          hasNextPage: Boolean(res?.hasNextPage),
-        });
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setRawPosts([]);
-        setError(extractPostError(err));
-        setIsLoading(false);
-      });
-
-    return () => controller.abort();
+    return runAbortableEffect(
+      (signal) => fetchPostsPage(1, signal),
+      {
+        onSuccess(res) {
+          const items = Array.isArray(res?.items) ? res.items : [];
+          setRawPosts(items);
+          setPageInfo({
+            page: res?.page ?? 1,
+            totalPages: res?.totalPages ?? 0,
+            hasNextPage: Boolean(res?.hasNextPage),
+          });
+          setIsLoading(false);
+        },
+        onError(err) {
+          setRawPosts([]);
+          setError(extractPostError(err));
+          setIsLoading(false);
+        },
+      },
+    );
   }, [fetchPostsPage, reloadTick]);
 
   const reload = useCallback(() => {
