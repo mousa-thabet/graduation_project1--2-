@@ -170,7 +170,8 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole(IdentityRoleInitializer.AdminRole));
+    options.AddPolicy("InstructorOnly", policy => policy.RequireRole(IdentityRoleInitializer.InstructorRole));
 });
 
 builder.Services.AddRateLimiter(options =>
@@ -246,6 +247,19 @@ if (builder.Configuration.GetValue<bool>("Identity:SeedRoles"))
     using var scope = app.Services.CreateScope();
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     await IdentityRoleInitializer.InitializeAsync(roleManager);
+}
+
+{
+    using var scope = app.Services.CreateScope();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var bootstrapLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("BootstrapAdmin");
+    await BootstrapAdminInitializer.InitializeAsync(
+        roleManager,
+        userManager,
+        builder.Configuration["Identity:BootstrapAdminUserId"],
+        bootstrapLogger);
 }
 
 // HTTP pipeline

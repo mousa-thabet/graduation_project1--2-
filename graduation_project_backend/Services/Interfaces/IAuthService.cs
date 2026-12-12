@@ -24,7 +24,27 @@ public interface IAuthService
     Task<PasswordResetStatus> ResetPasswordAsync(
         ResetPasswordRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<RoleAssignmentResult> GrantInstructorRoleAsync(
+        Guid targetUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<RoleAssignmentResult> GrantAdminRoleAsync(
+        Guid targetUserId,
+        CancellationToken cancellationToken = default);
 }
+
+public enum RoleAssignmentStatus
+{
+    Succeeded,
+    UserNotFound,
+    Failed
+}
+
+public sealed record RoleAssignmentResult(
+    RoleAssignmentStatus Status,
+    UserResponse? User = null,
+    IReadOnlyCollection<string>? Errors = null);
 
 public sealed record ServiceResult<T>(
     bool Succeeded,

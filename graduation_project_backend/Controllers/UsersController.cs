@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using graduation_project_backend.DTOs.Auth;
 using graduation_project_backend.DTOs.Content;
 using graduation_project_backend.DTOs.Social;
 using graduation_project_backend.DTOs.User;
@@ -16,15 +17,18 @@ public sealed class UsersController : ControllerBase
     private readonly ISocialService _socialService;
     private readonly IUserProfileService _userProfileService;
     private readonly IFollowService _followService;
+    private readonly IAuthService _authService;
 
     public UsersController(
         ISocialService socialService,
         IUserProfileService userProfileService,
-        IFollowService followService)
+        IFollowService followService,
+        IAuthService authService)
     {
         _socialService = socialService;
         _userProfileService = userProfileService;
         _followService = followService;
+        _authService = authService;
     }
 
     [HttpGet("{userId}")]
@@ -431,6 +435,58 @@ public sealed class UsersController : ControllerBase
         }
 
         return Ok(result);
+    }
+
+    [HttpPost("{userId}/roles/instructor")]
+    [Authorize(Policy = "AdminOnly")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserResponse>> GrantInstructorRole(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        if (!ControllerHelpers.TryParseGuid(userId, out var targetUserId))
+        {
+            return BadRequest(new { message = "Invalid user ID." });
+        }
+
+        var result = await _authService.GrantInstructorRoleAsync(targetUserId, cancellationToken);
+        return MapRoleAssignmentResult(result, "Unable to grant Instructor role.");
+    }
+
+    [HttpPost("{userId}/roles/admin")]
+    [Authorize(Policy = "AdminOnly")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserResponse>> GrantAdminRole(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        if (!ControllerHelpers.TryParseGuid(userId, out var targetUserId))
+        {
+            return BadRequest(new { message = "Invalid user ID." });
+        }
+
+        var result = await _authService.GrantAdminRoleAsync(targetUserId, cancellationToken);
+        return MapRoleAssignmentResult(result, "Unable to grant Admin role.");
+    }
+
+    private ActionResult<UserResponse> MapRoleAssignmentResult(
+        RoleAssignmentResult result,
+        string fallbackErrorMessage)
+    {
+        return result.Status switch
+        {
+            RoleAssignmentStatus.Succeeded => Ok(result.User),
+            RoleAssignmentStatus.UserNotFound => NotFound(new { message = "User not found." }),
+            _ => BadRequest(new { errors = result.Errors ?? [fallbackErrorMessage] })
+        };
     }
 
     private IReadOnlyList<string> GetCurrentUserRoles()

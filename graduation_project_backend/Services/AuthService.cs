@@ -88,9 +88,9 @@ public sealed class AuthService : IAuthService
             EmailConfirmed = false
         };
 
-        if (!await _roleManager.RoleExistsAsync("Student"))
+        if (!await _roleManager.RoleExistsAsync(IdentityRoleInitializer.StudentRole))
         {
-            var roleResult = await _roleManager.CreateAsync(new IdentityRole<Guid>("Student"));
+            var roleResult = await _roleManager.CreateAsync(new IdentityRole<Guid>(IdentityRoleInitializer.StudentRole));
             if (!roleResult.Succeeded)
             {
                 return ServiceResult<AuthResponse>.Failure("Registration could not be completed.");
@@ -104,7 +104,7 @@ public sealed class AuthService : IAuthService
                 createResult.Errors.Select(error => error.Description).ToArray());
         }
 
-        var roleAssignmentResult = await _userManager.AddToRoleAsync(user, "Student");
+        var roleAssignmentResult = await _userManager.AddToRoleAsync(user, IdentityRoleInitializer.StudentRole);
         if (!roleAssignmentResult.Succeeded)
         {
             await _userManager.DeleteAsync(user);
@@ -324,6 +324,64 @@ public sealed class AuthService : IAuthService
         await transaction.CommitAsync(cancellationToken);
 
         return PasswordResetStatus.Succeeded;
+    }
+
+    public Task<RoleAssignmentResult> GrantInstructorRoleAsync(
+        Guid targetUserId,
+        CancellationToken cancellationToken = default)
+    {
+        return GrantRoleAsync(targetUserId, IdentityRoleInitializer.InstructorRole, cancellationToken);
+    }
+
+    public Task<RoleAssignmentResult> GrantAdminRoleAsync(
+        Guid targetUserId,
+        CancellationToken cancellationToken = default)
+    {
+        return GrantRoleAsync(targetUserId, IdentityRoleInitializer.AdminRole, cancellationToken);
+    }
+
+    private async Task<RoleAssignmentResult> GrantRoleAsync(
+        Guid targetUserId,
+        string roleName,
+        CancellationToken cancellationToken)
+    {
+        if (targetUserId == Guid.Empty)
+        {
+            return new RoleAssignmentResult(RoleAssignmentStatus.UserNotFound);
+        }
+
+        var user = await _userManager.FindByIdAsync(targetUserId.ToString());
+        if (user is null || !user.IsActive || user.IsDeleted)
+        {
+            return new RoleAssignmentResult(RoleAssignmentStatus.UserNotFound);
+        }
+
+        if (!await _roleManager.RoleExistsAsync(roleName))
+        {
+            var createRoleResult = await _roleManager.CreateAsync(
+                new IdentityRole<Guid>(roleName));
+            if (!createRoleResult.Succeeded)
+            {
+                return new RoleAssignmentResult(
+                    RoleAssignmentStatus.Failed,
+                    Errors: createRoleResult.Errors.Select(error => error.Description).ToArray());
+            }
+        }
+
+        if (!await _userManager.IsInRoleAsync(user, roleName))
+        {
+            var addRoleResult = await _userManager.AddToRoleAsync(user, roleName);
+            if (!addRoleResult.Succeeded)
+            {
+                return new RoleAssignmentResult(
+                    RoleAssignmentStatus.Failed,
+                    Errors: addRoleResult.Errors.Select(error => error.Description).ToArray());
+            }
+        }
+
+        return new RoleAssignmentResult(
+            RoleAssignmentStatus.Succeeded,
+            await ToUserResponseAsync(user));
     }
 
     private async Task<AuthResponse> CreateAuthResponseAsync(ApplicationUser user)

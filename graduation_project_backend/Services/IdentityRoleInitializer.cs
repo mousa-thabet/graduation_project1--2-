@@ -4,7 +4,16 @@ namespace graduation_project_backend.Services;
 
 public static class IdentityRoleInitializer
 {
-    private static readonly string[] Roles = ["Student", "Admin"];
+    public const string StudentRole = "Student";
+    public const string AdminRole = "Admin";
+    public const string InstructorRole = "Instructor";
+
+    public static readonly IReadOnlyList<string> Roles =
+    [
+        StudentRole,
+        AdminRole,
+        InstructorRole
+    ];
 
     public static async Task InitializeAsync(
         RoleManager<IdentityRole<Guid>> roleManager)
