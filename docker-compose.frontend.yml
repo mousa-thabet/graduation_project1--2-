@@ -1,0 +1,15 @@
+services:
+  frontend:
+    build:
+      context: ./graduation_project_frontend/graduation_project1
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: "${FRONTEND_CLIENT_API_BASE:-/}"
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    environment:
+      # Hosted Backend HTTPS URL (runtime configurable, no local backend container required)
+      BACKEND_INTERNAL_URL: "${API_BASE_URL:-https://areatk-api.runasp.net}"
+      # "/" uses Nginx reverse proxy (/api/* -> API_BASE_URL), avoiding browser CORS issues
+      AREATK_API_BASE_URL: "${FRONTEND_CLIENT_API_BASE:-/}"
+    restart: unless-stopped

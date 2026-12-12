@@ -11,11 +11,13 @@ RUN npm run build
 
 FROM nginx:alpine AS final
 
+RUN apk add --no-cache ca-certificates
+
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY docker-entrypoint.sh /docker-entrypoint.d/99-areatk-config.sh
 RUN chmod +x /docker-entrypoint.d/99-areatk-config.sh
 
-ENV BACKEND_INTERNAL_URL=http://backend:8080
+ENV BACKEND_INTERNAL_URL=https://areatk-api.runasp.net
 ENV AREATK_API_BASE_URL=/
 EXPOSE 80
