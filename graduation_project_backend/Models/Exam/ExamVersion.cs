@@ -8,6 +8,8 @@ public sealed class ExamVersion
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public int DurationMinutes { get; set; }
+    public int TotalPoints { get; set; }
+    public int? PassingScore { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 
     public Exam Exam { get; set; } = null!;

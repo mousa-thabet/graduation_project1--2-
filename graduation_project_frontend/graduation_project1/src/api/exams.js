@@ -1,4 +1,5 @@
 import { apiRequest } from "./client.js";
+import { buildMediaContentPath } from "./media.js";
 
 function buildQuery(params = {}) {
   const sp = new URLSearchParams();
@@ -36,6 +37,7 @@ export function mapExamOptionDto(dto) {
     id: dto.id,
     displayOrder: Number(dto.displayOrder ?? 0),
     text: dto.text ?? "",
+    ...(typeof dto.isCorrect === "boolean" ? { isCorrect: dto.isCorrect } : {}),
   };
 }
 
@@ -52,12 +54,26 @@ export function mapExamQuestionDto(dto) {
     id: dto.id ?? dto.questionId,
     questionId: dto.questionId ?? dto.id,
     displayOrder: Number(dto.displayOrder ?? 0),
+    type: dto.type ?? "MultipleChoice",
+    points: Number(dto.points ?? 1),
+    isCaseSensitive: Boolean(dto.isCaseSensitive),
     text: dto.text ?? "",
     imageMediaId: dto.imageMediaId ?? null,
-    image: dto.imageMediaId ? `/api/media/${dto.imageMediaId}` : null,
+    image: dto.imageMediaId ? buildMediaContentPath(dto.imageMediaId) : null,
     table: mapExamTableJson(dto.tableJson),
     code: dto.code ?? null,
     options,
+  };
+}
+
+export function mapAuthorExamQuestionDto(dto) {
+  if (!dto) return null;
+  const base = mapExamQuestionDto(dto);
+  return {
+    ...base,
+    explanation: dto.explanation ?? null,
+    correctOptionId: dto.correctOptionId ?? null,
+    acceptedAnswers: Array.isArray(dto.acceptedAnswers) ? dto.acceptedAnswers : [],
   };
 }
 
@@ -68,8 +84,13 @@ export function mapExamQuestionResultDto(dto) {
     ...base,
     id: dto.questionId ?? dto.id,
     questionId: dto.questionId ?? dto.id,
+    earnedPoints: Number(dto.earnedPoints ?? 0),
     selectedOptionId: dto.selectedOptionId ?? null,
+    selectedOptionIds: Array.isArray(dto.selectedOptionIds) ? dto.selectedOptionIds : [],
+    textAnswer: dto.textAnswer ?? null,
     correctOptionId: dto.correctOptionId ?? null,
+    correctOptionIds: Array.isArray(dto.correctOptionIds) ? dto.correctOptionIds : [],
+    acceptedAnswers: Array.isArray(dto.acceptedAnswers) ? dto.acceptedAnswers : [],
     isCorrect: Boolean(dto.isCorrect),
     explanation: dto.explanation ?? null,
     answeredAtUtc: dto.answeredAtUtc ?? null,
@@ -96,6 +117,7 @@ export function mapExamDto(dto, { currentUserId } = {}) {
 
   const questionCount = Number(dto.questionCount ?? questions.length);
   const durationMinutes = Number(dto.durationMinutes ?? dto.duration ?? 0);
+  const totalPoints = Number(dto.totalPoints ?? questionCount);
   const timestamp = dto.createdAtUtc ?? dto.startedAtUtc;
 
   return {
@@ -116,19 +138,49 @@ export function mapExamDto(dto, { currentUserId } = {}) {
     branchId: dto.branchId ?? null,
     branchNameAr: dto.branchNameAr ?? null,
     branchNameEn: dto.branchNameEn ?? null,
+    courseId: dto.courseId ?? null,
+    courseTitle: dto.courseTitle ?? null,
+    status: dto.status ?? "Published",
     latestVersionId: dto.latestVersionId ?? dto.examVersionId ?? null,
     versionNumber: Number(dto.versionNumber ?? 1),
+    latestVersionHasAttempts: Boolean(dto.latestVersionHasAttempts),
     title: dto.title ?? "",
     description: dto.description ?? "",
     duration: durationMinutes,
     durationMinutes,
+    totalPoints,
+    passingScore: dto.passingScore ?? null,
+    maxAttempts: dto.maxAttempts ?? null,
+    startsAtUtc: dto.startsAtUtc ?? null,
+    endsAtUtc: dto.endsAtUtc ?? null,
+    showResultsImmediately: dto.showResultsImmediately !== false,
+    showCorrectAnswers: dto.showCorrectAnswers !== false,
     questionCount,
     attemptCount: Number(dto.attemptCount ?? 0),
     createdAt: timestamp ? new Date(timestamp).getTime() : 0,
     createdAtUtc: dto.createdAtUtc ?? null,
     updatedAtUtc: dto.updatedAtUtc ?? null,
+    publishedAtUtc: dto.publishedAtUtc ?? null,
     questions,
     hasLoadedDetails: Array.isArray(dto.questions),
+  };
+}
+
+export function mapAuthorExamDto(dto, { currentUserId } = {}) {
+  if (!dto) return null;
+  const base = mapExamDto(dto, { currentUserId });
+  const questions = Array.isArray(dto.questions)
+    ? [...dto.questions]
+        .sort((a, b) => Number(a.displayOrder ?? 0) - Number(b.displayOrder ?? 0))
+        .map(mapAuthorExamQuestionDto)
+        .filter(Boolean)
+    : [];
+
+  return {
+    ...base,
+    latestVersionHasAttempts: Boolean(dto.latestVersionHasAttempts),
+    questions,
+    hasLoadedAuthorDetails: true,
   };
 }
 
@@ -136,6 +188,7 @@ export function mapMyExamAttemptDto(dto) {
   if (!dto) return null;
   const durationMinutes = Number(dto.durationMinutes ?? 0);
   const totalQuestions = Number(dto.totalQuestions ?? 0);
+  const maxScore = Number(dto.maxScore ?? totalQuestions);
   const score = dto.score === null || dto.score === undefined ? null : Number(dto.score);
 
   return {
@@ -155,6 +208,10 @@ export function mapMyExamAttemptDto(dto) {
     isSubmitted: Boolean(dto.isSubmitted),
     isExpired: Boolean(dto.isExpired),
     score,
+    maxScore,
+    passingScore: dto.passingScore ?? null,
+    passed: dto.passed ?? null,
+    resultsVisible: dto.resultsVisible !== false,
     totalQuestions,
     total: totalQuestions,
     percentage:
@@ -171,6 +228,7 @@ export function mapExamAttemptDetailDto(dto) {
         .map(mapExamQuestionDto)
         .filter(Boolean)
     : [];
+  const totalQuestions = Number(dto.totalQuestions ?? questions.length);
 
   return {
     attemptId: dto.attemptId,
@@ -187,7 +245,11 @@ export function mapExamAttemptDetailDto(dto) {
     isSubmitted: Boolean(dto.isSubmitted),
     isExpired: Boolean(dto.isExpired),
     score: dto.score === null || dto.score === undefined ? null : Number(dto.score),
-    totalQuestions: Number(dto.totalQuestions ?? questions.length),
+    maxScore: Number(dto.maxScore ?? totalQuestions),
+    passingScore: dto.passingScore ?? null,
+    showResultsImmediately: dto.showResultsImmediately !== false,
+    showCorrectAnswers: dto.showCorrectAnswers !== false,
+    totalQuestions,
     questions,
   };
 }
@@ -218,6 +280,11 @@ export function mapExamAttemptResultDto(dto) {
     finishedAt: dto.submittedAtUtc ? new Date(dto.submittedAtUtc).getTime() : Date.now(),
     isSubmitted: true,
     score: Number(dto.score ?? 0),
+    maxScore: Number(dto.maxScore ?? totalQuestions),
+    passingScore: dto.passingScore ?? null,
+    passed: dto.passed ?? null,
+    resultsVisible: dto.resultsVisible !== false,
+    correctAnswersVisible: dto.correctAnswersVisible !== false,
     totalQuestions,
     total: totalQuestions,
     percentage: Number(dto.percentage ?? 0),
@@ -236,11 +303,135 @@ export function getExamsRequest({ communityId, branchId, search, token, signal, 
   });
 }
 
+export function getMyAuthoredExamsRequest({ communityId, branchId, status, search, token, signal, baseUrl } = {}) {
+  const qs = buildQuery({ communityId, branchId, status, search });
+  return apiRequest(`/api/exams/my${qs}`, {
+    method: "GET",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function getAdminExamsRequest({ communityId, branchId, status, search, token, signal, baseUrl } = {}) {
+  const qs = buildQuery({ communityId, branchId, status, search });
+  return apiRequest(`/api/exams/manage${qs}`, {
+    method: "GET",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
 export function getExamByIdRequest(examId, { token, signal, baseUrl } = {}) {
   return apiRequest(`/api/exams/${encodeURIComponent(examId)}`, {
     method: "GET",
     token,
     skipUnauthorizedHandler: !token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function getExamForAuthoringRequest(examId, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/manage`, {
+    method: "GET",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function createExamRequest(payload, { token, signal, baseUrl } = {}) {
+  return apiRequest("/api/exams", {
+    method: "POST",
+    body: payload,
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function updateExamRequest(examId, payload, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}`, {
+    method: "PUT",
+    body: payload,
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function deleteExamRequest(examId, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}`, {
+    method: "DELETE",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function publishExamRequest(examId, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/publish`, {
+    method: "POST",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function unpublishExamRequest(examId, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/unpublish`, {
+    method: "POST",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function addExamQuestionRequest(examId, payload, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/questions`, {
+    method: "POST",
+    body: payload,
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function updateExamQuestionRequest(examId, questionId, payload, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`, {
+    method: "PUT",
+    body: payload,
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function deleteExamQuestionRequest(examId, questionId, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`, {
+    method: "DELETE",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function getExamAttemptsForAuthorRequest(examId, { token, signal, baseUrl } = {}) {
+  return apiRequest(`/api/exams/${encodeURIComponent(examId)}/attempts`, {
+    method: "GET",
+    token,
+    signal,
+    baseUrl,
+  });
+}
+
+export function getAdminAllAttemptsRequest({ examId, search, token, signal, baseUrl } = {}) {
+  const qs = buildQuery({ examId, search });
+  return apiRequest(`/api/exams/attempts/all${qs}`, {
+    method: "GET",
+    token,
     signal,
     baseUrl,
   });
@@ -277,6 +468,8 @@ export function submitExamAttemptRequest(attemptId, answers = [], { token, signa
   const normalizedAnswers = (Array.isArray(answers) ? answers : []).map((item) => ({
     questionId: item.questionId,
     selectedOptionId: item.selectedOptionId ?? null,
+    selectedOptionIds: Array.isArray(item.selectedOptionIds) ? item.selectedOptionIds : null,
+    textAnswer: item.textAnswer ?? null,
   }));
 
   return apiRequest(`/api/exams/attempts/${encodeURIComponent(attemptId)}/submit`, {

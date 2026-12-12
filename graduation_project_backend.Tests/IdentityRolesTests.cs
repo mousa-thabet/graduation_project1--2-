@@ -91,9 +91,11 @@ public sealed class IdentityRolesTests
         using var factory = new TestWebApplicationFactory();
         using var client = factory.CreateClient();
 
-        // Seed Student, Admin, and ensure roles exist
+        // Seed Student, Admin, dual-role Admin, and ensure roles exist
         var admin = TestDbFactory.CreateUser("role_admin");
+        var dualAdmin = TestDbFactory.CreateUser("dual_role_admin");
         var student = TestDbFactory.CreateUser("role_student");
+        var untouchedStudent = TestDbFactory.CreateUser("untouched_student");
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -103,8 +105,13 @@ public sealed class IdentityRolesTests
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             Assert.True((await userManager.CreateAsync(admin, "Password123")).Succeeded);
             Assert.True((await userManager.AddToRoleAsync(admin, IdentityRoleInitializer.AdminRole)).Succeeded);
+            Assert.True((await userManager.CreateAsync(dualAdmin, "Password123")).Succeeded);
+            Assert.True((await userManager.AddToRoleAsync(dualAdmin, IdentityRoleInitializer.StudentRole)).Succeeded);
+            Assert.True((await userManager.AddToRoleAsync(dualAdmin, IdentityRoleInitializer.AdminRole)).Succeeded);
             Assert.True((await userManager.CreateAsync(student, "Password123")).Succeeded);
             Assert.True((await userManager.AddToRoleAsync(student, IdentityRoleInitializer.StudentRole)).Succeeded);
+            Assert.True((await userManager.CreateAsync(untouchedStudent, "Password123")).Succeeded);
+            Assert.True((await userManager.AddToRoleAsync(untouchedStudent, IdentityRoleInitializer.StudentRole)).Succeeded);
         }
 
         // Newly registered user receives only Student role, not Instructor
@@ -144,7 +151,7 @@ public sealed class IdentityRolesTests
             HttpStatusCode.Forbidden,
             (await client.PostAsync($"/api/users/{student.Id}/roles/instructor", null)).StatusCode);
 
-        // Admin can safely grant Instructor role
+        // Admin promotes Student to Instructor -> Student role is removed and replaced with Instructor only
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer",
             CreateTestJwt(admin.Id, admin.UserName!, IdentityRoleInitializer.AdminRole));
@@ -153,14 +160,21 @@ public sealed class IdentityRolesTests
         Assert.Equal(HttpStatusCode.OK, grantResponse.StatusCode);
         var updatedUser = await grantResponse.Content.ReadFromJsonAsync<UserResponse>();
         Assert.NotNull(updatedUser);
-        Assert.Contains(IdentityRoleInitializer.StudentRole, updatedUser!.Roles);
-        Assert.Contains(IdentityRoleInitializer.InstructorRole, updatedUser.Roles);
+        Assert.Equal([IdentityRoleInitializer.InstructorRole], updatedUser!.Roles.ToArray());
 
         // Re-granting is idempotent and does not duplicate roles
         var repeatGrantResponse = await client.PostAsync($"/api/users/{student.Id}/roles/instructor", null);
         Assert.Equal(HttpStatusCode.OK, repeatGrantResponse.StatusCode);
         var repeatedUser = await repeatGrantResponse.Content.ReadFromJsonAsync<UserResponse>();
-        Assert.Equal(2, repeatedUser!.Roles.Count);
+        Assert.Equal([IdentityRoleInitializer.InstructorRole], repeatedUser!.Roles.ToArray());
+
+        // Admin users (single or multi-role) cannot be converted to Instructor -> 409 Conflict and Admin role preserved
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await client.PostAsync($"/api/users/{admin.Id}/roles/instructor", null)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await client.PostAsync($"/api/users/{dualAdmin.Id}/roles/instructor", null)).StatusCode);
 
         // Inactive or deleted users cannot be granted Instructor role -> 404
         var deletedStudent = TestDbFactory.CreateUser("deleted_student", isDeleted: true);
@@ -181,7 +195,22 @@ public sealed class IdentityRolesTests
             HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/users/{Guid.NewGuid()}/roles/instructor", null)).StatusCode);
 
-        // Student logging in now receives Instructor claim and satisfies InstructorOnly policy
+        // Verify untouched regular student keeps Student role and Admin users preserve Admin without Instructor
+        using (var verifyScope = factory.Services.CreateScope())
+        {
+            var userManager = verifyScope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var untouchedUserEntity = await userManager.FindByIdAsync(untouchedStudent.Id.ToString());
+            var adminEntity = await userManager.FindByIdAsync(admin.Id.ToString());
+            var dualAdminEntity = await userManager.FindByIdAsync(dualAdmin.Id.ToString());
+
+            Assert.Equal([IdentityRoleInitializer.StudentRole], (await userManager.GetRolesAsync(untouchedUserEntity!)).ToArray());
+            Assert.Equal([IdentityRoleInitializer.AdminRole], (await userManager.GetRolesAsync(adminEntity!)).ToArray());
+            var dualAdminRoles = await userManager.GetRolesAsync(dualAdminEntity!);
+            Assert.Contains(IdentityRoleInitializer.AdminRole, dualAdminRoles);
+            Assert.DoesNotContain(IdentityRoleInitializer.InstructorRole, dualAdminRoles);
+        }
+
+        // Student logging in now receives Instructor claim only and satisfies InstructorOnly policy
         client.DefaultRequestHeaders.Authorization = null;
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest
         {
@@ -190,7 +219,7 @@ public sealed class IdentityRolesTests
         });
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
         var loginPayload = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
-        Assert.Contains(IdentityRoleInitializer.InstructorRole, loginPayload!.User.Roles);
+        Assert.Equal([IdentityRoleInitializer.InstructorRole], loginPayload!.User.Roles.ToArray());
 
         using var scopeAfter = factory.Services.CreateScope();
         var authService = scopeAfter.ServiceProvider.GetRequiredService<IAuthorizationService>();

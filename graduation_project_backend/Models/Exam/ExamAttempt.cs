@@ -11,6 +11,8 @@ public sealed class ExamAttempt
     public DateTime StartedAtUtc { get; set; }
     public DateTime? SubmittedAtUtc { get; set; }
     public int? Score { get; set; }
+    public int MaxScore { get; set; }
+    public int? PassingScore { get; set; }
     public int TotalQuestions { get; set; }
 
     public Exam Exam { get; set; } = null!;

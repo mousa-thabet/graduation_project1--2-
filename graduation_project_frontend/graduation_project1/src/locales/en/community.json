@@ -307,7 +307,9 @@
       "choose": "Pick one answer per question and it gets circled.",
       "time_one": "You have {{count}} minute; the exam submits itself when time runs out.",
       "time_other": "You have {{count}} minutes; the exam submits itself when time runs out.",
-      "review": "After submitting you'll see your score and the correct answers."
+      "review": "After submitting you'll see your score and the correct answers.",
+      "reviewLater": "Results are released according to the instructor's visibility settings.",
+      "attemptsLimit": "Attempts used: {{used}} of {{max}}"
     },
     "result": {
       "excellent": "Excellent! 🎉",
@@ -350,7 +352,11 @@
       "title": "Write the exam title.",
       "question": "Write the text of question {{number}}.",
       "options": "Fill every option of question {{number}}.",
-      "answer": "Circle the correct answer in question {{number}}."
+      "answer": "Circle the correct answer in question {{number}}.",
+      "points": "Enter positive points for question {{number}}.",
+      "passingScoreRange": "Passing score must be between 0 and {{max}}.",
+      "maxAttemptsMin": "Max attempts must be at least 1.",
+      "scheduleOrder": "End date must be after start date."
     },
     "searchPlaceholder": "Search exams, subjects, authors or questions",
     "edit": "Edit exam",
@@ -425,10 +431,35 @@
       "explanationRemove": "Remove explanation",
       "options": "Options",
       "optionsHint": "Tap the circle next to the correct answer to turn it green.",
+      "optionsHintMulti": "Select all correct options (multiple selections allowed).",
+      "questionType": "Question type",
+      "points": "Points",
+      "trueLabel": "True",
+      "falseLabel": "False",
+      "shortAnswersTitle": "Accepted answers",
+      "shortAnswersHint": "Add accepted variants for the short answer (at least one).",
+      "shortAnswerPlaceholder": "Enter accepted answer",
+      "addAcceptedAnswer": "Add accepted answer",
+      "caseSensitive": "Case sensitive matching",
+      "course": "Course / Subject",
+      "noCourse": "General branch exam (no course)",
+      "totalScore": "Total points",
+      "passingScore": "Passing score",
+      "maxAttempts": "Max attempts",
+      "startsAt": "Starts at (optional)",
+      "endsAt": "Ends at (optional)",
+      "optionalPlaceholder": "Default (half score)",
+      "unlimitedPlaceholder": "Unlimited",
+      "showResultsImmediately": "Show results immediately after submission",
+      "showCorrectAnswers": "Show correct answers after submission",
+      "saving": "Saving...",
+      "saveDraft": "Save as draft",
+      "versioningNote": "Editing an exam that has existing attempts creates a new version (v{{version}}) while preserving previous student results.",
       "issues": {
         "text": "Write the question text.",
         "options": "Fill every option, or remove the empty ones.",
-        "answer": "Mark the correct answer."
+        "answer": "Mark the correct answer.",
+        "points": "Enter positive points for this question."
       },
       "preview": {
         "banner": "This is how students will see your exam. Try answering; nothing is saved.",
@@ -464,7 +495,44 @@
       "conflict": "Attempt state conflict, please refresh.",
       "serviceUnavailable": "Exams service is temporarily unavailable. Try again later.",
       "requestFailed": "Exam request failed, please try again."
-    }
+    },
+    "status": {
+      "all": "All",
+      "published": "Published",
+      "draft": "Draft"
+    },
+    "types": {
+      "MultipleChoice": "Multiple choice",
+      "MultipleSelect": "Multiple select",
+      "TrueFalse": "True / False",
+      "ShortAnswer": "Short answer"
+    },
+    "pointsLabel": "{{count}} pts",
+    "passingScoreLabel": "Pass: {{score}}",
+    "questionsWord": "questions",
+    "passed": "Passed",
+    "failed": "Did not pass",
+    "viewAttempts": "Attempts & results",
+    "publishAction": "Publish exam",
+    "unpublishAction": "Move to draft",
+    "confirmDelete": "Confirm delete?",
+    "openAdminManage": "Manage all exams (Admin panel)",
+    "onlyAuthors": "Creating and managing exams is restricted to Instructors and Admins.",
+    "loginToStart": "Sign in as a student to start this exam",
+    "prevQuestion": "Previous",
+    "nextQuestion": "Next",
+    "shortAnswerPlaceholder": "Write your answer here...",
+    "acceptedAnswersLabel": "Accepted answers",
+    "resultsHiddenTitle": "Your answers were submitted",
+    "resultsHiddenText": "Detailed results are currently hidden according to this exam's settings.",
+    "answersHiddenNote": "Note: showing correct answers is disabled for this exam.",
+    "submittedPendingBadge": "Submitted (results hidden)",
+    "draftCannotStart": "This exam is still a draft and not published to students yet.",
+    "startsAtNotice": "This exam opens on: {{date}}",
+    "endedNotice": "The schedule for this exam has ended.",
+    "maxAttemptsNotice": "You have used all allowed attempts ({{count}}).",
+    "studentAttemptsTitle": "Student attempts",
+    "noStudentAttempts": "No student has started an attempt on this exam yet."
   },
   "live": {
     "badge": "LIVE",

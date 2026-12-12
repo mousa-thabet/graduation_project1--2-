@@ -35,7 +35,11 @@ public sealed class ExamAttemptConfiguration : IEntityTypeConfiguration<ExamAtte
 
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_ExamAttempts_Score",
-            "[Score] IS NULL OR ([Score] >= 0 AND [Score] <= [TotalQuestions])"));
+            "[Score] IS NULL OR ([Score] >= 0 AND [Score] <= [MaxScore])"));
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_ExamAttempts_MaxScore",
+            "[MaxScore] > 0"));
 
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_ExamAttempts_TotalQuestions",

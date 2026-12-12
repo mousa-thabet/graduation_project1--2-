@@ -33,6 +33,7 @@ import CommunityConnections from "./pages/Community/CommunityProfile/CommunityCo
 import Exams from "./pages/Community/Exams/Exams.jsx";
 import ExamEditor from "./pages/Community/Exams/ExamEditor.jsx";
 import ExamTake from "./pages/Community/Exams/ExamTake.jsx";
+import ExamAttemptsPage from "./pages/Community/Exams/ExamAttemptsPage.jsx";
 import BranchRequests from "./pages/Community/BranchRequests/BranchRequests.jsx";
 import Courses from "./pages/Community/Courses/Courses.jsx";
 import CourseEditor from "./pages/Community/Courses/CourseEditor.jsx";
@@ -50,6 +51,7 @@ import AdminCommunities from "./pages/Admin/AdminCommunities.jsx";
 import AdminLibrary from "./pages/Admin/AdminLibrary.jsx";
 import AdminRequests from "./pages/Admin/AdminRequests.jsx";
 import AdminAppeals from "./pages/Admin/AdminAppeals.jsx";
+import AdminExams from "./pages/Admin/AdminExams.jsx";
 import RequireAuth from "./components/RequireAuth/RequireAuth.jsx";
 import NotFound from "./pages/NotFound/NotFound.jsx";
 import { useAuth } from "./hooks/useAuth.js";
@@ -121,6 +123,7 @@ function App() {
           {/* قسم الامتحانات: القائمة، وتقديم امتحان */}
           <Route path="exams" element={<Exams />} />
           <Route path="exams/:examId" element={<ExamTake />} />
+          <Route path="exams/:examId/attempts" element={<ExamAttemptsPage />} />
           {/* قسم إنشاء امتحان (شارة القيمة العلمية فقط): امتحان جديد، أو تعديل امتحاني */}
           <Route path="create-exam" element={<ExamEditor />} />
           <Route path="create-exam/:examId" element={<ExamEditor />} />
@@ -167,6 +170,7 @@ function App() {
         <Route path="requests" element={<AdminRequests />} />
         {/* إضافة مسار رئيسي أو فرع مباشرة (بدون طلب) */}
         <Route path="communities" element={<AdminCommunities />} />
+        <Route path="exams" element={<AdminExams />} />
         {/* مكتبة الدراسة: أصوات وخلفيات رسمية من المنصة */}
         <Route path="library" element={<AdminLibrary />} />
       </Route>

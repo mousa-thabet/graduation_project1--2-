@@ -668,3 +668,74 @@
     display: none;
   }
 }
+
+/* ----- نوع السؤال والنقاط والإجابة القصيرة وإعدادات الامتحان ----- */
+.builder-question__meta {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+
+.builder-question__type {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.builder-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.builder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.builder-chip:hover {
+  color: var(--color-text);
+}
+
+.builder-chip.is-active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-light);
+}
+
+.builder-short-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.builder-short-answers__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exam-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .builder-question__meta {
+    grid-template-columns: 1fr;
+  }
+}

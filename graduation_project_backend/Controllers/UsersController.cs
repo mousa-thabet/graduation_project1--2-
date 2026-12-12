@@ -444,6 +444,7 @@ public sealed class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserResponse>> GrantInstructorRole(
         string userId,
         CancellationToken cancellationToken)
@@ -485,6 +486,8 @@ public sealed class UsersController : ControllerBase
         {
             RoleAssignmentStatus.Succeeded => Ok(result.User),
             RoleAssignmentStatus.UserNotFound => NotFound(new { message = "User not found." }),
+            RoleAssignmentStatus.AdminCannotBeConvertedToInstructor => Conflict(
+                new { message = "Admin users cannot be converted to Instructor." }),
             _ => BadRequest(new { errors = result.Errors ?? [fallbackErrorMessage] })
         };
     }

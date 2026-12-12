@@ -16,6 +16,10 @@ public sealed class MyExamAttemptResponse
     public bool IsSubmitted { get; init; }
     public bool IsExpired { get; init; }
     public int? Score { get; init; }
+    public int MaxScore { get; init; }
+    public int? PassingScore { get; init; }
+    public bool? Passed { get; init; }
+    public bool ResultsVisible { get; init; } = true;
     public int TotalQuestions { get; init; }
     public decimal? Percentage { get; init; }
 }

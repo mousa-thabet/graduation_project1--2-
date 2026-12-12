@@ -12,23 +12,26 @@ import CatalogSearch from "../CatalogSearch/CatalogSearch.jsx";
 import CatalogFilters, { ShowMoreButton } from "../CatalogSearch/CatalogFilters.jsx";
 import { findCommunity } from "../../../data/communities.js";
 import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
-import { translateExamMessage } from "../../../api/examErrors.js";
+import { extractExamError, translateExamMessage } from "../../../api/examErrors.js";
 import { communityProfilePath } from "../../../data/communityPeople.js";
 import { formatTimeAgo } from "../../../utils/format.js";
 import { searchCatalog, sortCatalog } from "../../../utils/catalogSearch.js";
 import { usePaged } from "../../../hooks/usePaged.js";
 import { useCatalogPlace } from "../../../hooks/useCatalogPlace.js";
-import { CREATE_EXAM_PATH, durationMinutesOf, examPath, questionCountOf } from "./examUtils.js";
+import {
+  CREATE_EXAM_PATH,
+  durationMinutesOf,
+  editExamPath,
+  examAttemptsPath,
+  examPath,
+  questionCountOf,
+} from "./examUtils.js";
 import "../../Study/Search/Search.css";
 import "./Exams.css";
 
-// التبويبات: امتحانات مجتمعاتي، اللي قدمتها، واللي نشرتها (لصاحب الشارة)
 const TABS = ["all", "done"];
-const SCHOLAR_TABS = [...TABS, "mine"];
+const AUTHOR_TABS = [...TABS, "mine"];
 
-/**
- * كاتب الامتحان: الصورة والاسم والشارات (رابط لحسابه في التواصل)
- */
 export function ExamAuthor({ author, isMine }) {
   const to = isMine ? "/community/profile" : communityProfilePath(author.handle);
 
@@ -43,27 +46,35 @@ export function ExamAuthor({ author, isMine }) {
   );
 }
 
-/**
- * بطاقة امتحان: المكان، العنوان، الكاتب، عدد الأسئلة والمدة، وعلامتي إن قدّمته.
- */
-export function ExamCard({ exam, result, me }) {
+export function ExamCard({ exam, result, me, showManageActions = false, onPublishToggle, onDelete, busyId }) {
   const { t, i18n } = useTranslation();
   const serverCommunities = useServerCommunities();
   const community = serverCommunities.findCommunity(exam.communityId) ?? findCommunity(exam.communityId);
   const author = exam.isMine ? me : exam.author;
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const isDraft = String(exam.status).toLowerCase() === "draft";
+  const isBusy = busyId === exam.id;
 
   return (
     <li className="exam-card" style={{ "--track": community?.color }}>
-      <PostOrigin
-        post={{
-          communityId: exam.communityId,
-          branchId: exam.branchId,
-          communityNameAr: exam.communityNameAr,
-          communityNameEn: exam.communityNameEn,
-          branchNameAr: exam.branchNameAr,
-          branchNameEn: exam.branchNameEn,
-        }}
-      />
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <PostOrigin
+          post={{
+            communityId: exam.communityId,
+            branchId: exam.branchId,
+            communityNameAr: exam.communityNameAr,
+            communityNameEn: exam.communityNameEn,
+            branchNameAr: exam.branchNameAr,
+            branchNameEn: exam.branchNameEn,
+          }}
+        />
+        {showManageActions && (
+          <span className={`exam-status-badge ${isDraft ? "is-draft" : "is-published"}`}>
+            {t(`community.exams.status.${isDraft ? "draft" : "published"}`)}
+          </span>
+        )}
+      </div>
 
       <Link to={examPath(exam.id)} className="exam-card__title" dir="auto">
         {exam.title}
@@ -83,6 +94,18 @@ export function ExamCard({ exam, result, me }) {
           <span aria-hidden="true">·</span>
           <Icon name="clock" size={14} />
           {t("community.exams.minutes", { count: durationMinutesOf(exam) })}
+          {typeof exam.totalPoints === "number" && exam.totalPoints > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              {t("community.exams.pointsLabel", { count: exam.totalPoints })}
+            </>
+          )}
+          {showManageActions && (
+            <>
+              <span aria-hidden="true">·</span>
+              {t("community.exams.attemptCount", { value: exam.attemptCount ?? 0 })}
+            </>
+          )}
           {exam.createdAt > 0 && (
             <>
               <span aria-hidden="true">·</span>
@@ -91,19 +114,76 @@ export function ExamCard({ exam, result, me }) {
           )}
         </span>
 
-        {result ? (
-          <Link to={examPath(exam.id, result.attemptId)} className="exam-card__score">
-            {t("community.exams.score", {
-              score: result.score,
-              total: result.total ?? result.totalQuestions ?? questionCountOf(exam),
-            })}
-          </Link>
-        ) : (
-          <Link to={examPath(exam.id)} className="exam-card__start">
-            {t("community.exams.start")}
-          </Link>
+        {!showManageActions && (
+          result && result.resultsVisible !== false ? (
+            <Link to={examPath(exam.id, result.attemptId)} className="exam-card__score">
+              {t("community.exams.score", {
+                score: result.score,
+                total: result.maxScore ?? result.total ?? result.totalQuestions ?? questionCountOf(exam),
+              })}
+            </Link>
+          ) : (
+            <Link to={examPath(exam.id)} className="exam-card__start">
+              {t("community.exams.start")}
+            </Link>
+          )
         )}
       </div>
+
+      {showManageActions && (
+        <div className="exam-card__manage-actions">
+          <Link to={editExamPath(exam.id)} className="exam-button exam-button--ghost exam-button--sm">
+            <Icon name="feather" size={14} />
+            {t("community.exams.edit")}
+          </Link>
+          <Link to={examAttemptsPath(exam.id)} className="exam-button exam-button--ghost exam-button--sm">
+            <Icon name="chart" size={14} />
+            {t("community.exams.viewAttempts")}
+          </Link>
+          <button
+            type="button"
+            className="exam-button exam-button--ghost exam-button--sm"
+            disabled={isBusy}
+            onClick={() => onPublishToggle?.(exam)}
+          >
+            <Icon name={isDraft ? "send" : "eyeOff"} size={14} />
+            {t(isDraft ? "community.exams.publishAction" : "community.exams.unpublishAction")}
+          </button>
+          {confirmingDelete ? (
+            <>
+              <button
+                type="button"
+                className="exam-button exam-button--danger exam-button--sm"
+                disabled={isBusy}
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  onDelete?.(exam.id);
+                }}
+              >
+                {t("community.exams.confirmDelete")}
+              </button>
+              <button
+                type="button"
+                className="exam-button exam-button--ghost exam-button--sm"
+                disabled={isBusy}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                {t("community.exams.form.cancel")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="exam-button exam-button--danger exam-button--sm"
+              disabled={isBusy}
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <Icon name="trash" size={14} />
+              {t("community.exams.delete")}
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -124,48 +204,96 @@ function CreateExamButton() {
   );
 }
 
-const examTexts = (exam) =>
-  (exam.questions ?? []).flatMap((question) => [
+const examTexts = (exam) => [
+  exam.title,
+  exam.description,
+  ...(exam.questions ?? []).flatMap((question) => [
     question.text,
     ...(question.options ?? []).map((option) => (typeof option === "string" ? option : option.text)),
-  ]);
+  ]),
+];
 
-/**
- * قسم الامتحانات: /community/exams
- */
 function Exams() {
   const { t } = useTranslation();
-  const { exams, memberships, badges, me } = useOutletContext();
+  const { exams, memberships, me } = useOutletContext();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabs = badges.isScholar ? SCHOLAR_TABS : TABS;
+  const tabs = exams.canAuthorExams ? AUTHOR_TABS : TABS;
   const requestedTab = searchParams.get("tab");
   const tab = tabs.includes(requestedTab) ? requestedTab : "all";
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("newest");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [actionError, setActionError] = useState("");
+  const [busyId, setBusyId] = useState(null);
   const isSearching = query.trim() !== "";
+
+  const myAuthoredFiltered =
+    statusFilter === "all"
+      ? exams.myAuthoredExams
+      : exams.myAuthoredExams.filter((exam) => String(exam.status).toLowerCase() === statusFilter);
 
   const tabExams =
     tab === "done"
       ? exams.doneExams
       : tab === "mine"
-        ? exams.exams.filter((exam) => exam.isMine)
+        ? myAuthoredFiltered
         : exams.exams.filter(memberships.isInMyCommunities);
 
   const place = useCatalogPlace(tabExams, memberships);
+  const baseList = tab === "mine" ? tabExams : place.filtered;
   const results = isSearching
-    ? searchCatalog(place.filtered, query, examTexts)
-    : sortCatalog(place.filtered, sort, durationMinutesOf);
+    ? searchCatalog(baseList, query, examTexts)
+    : sortCatalog(baseList, sort, durationMinutesOf);
 
-  const paged = usePaged(results, [tab, query, place.key, sort].join("|"));
+  const paged = usePaged(results, [tab, query, tab === "mine" ? statusFilter : place.key, sort].join("|"));
 
   function changeTab(next) {
+    setActionError("");
     setSearchParams(next === "all" ? {} : { tab: next }, { replace: true });
+  }
+
+  async function handlePublishToggle(exam) {
+    setBusyId(exam.id);
+    setActionError("");
+    try {
+      const isDraft = String(exam.status).toLowerCase() === "draft";
+      if (isDraft) {
+        await exams.publishExam(exam.id);
+      } else {
+        await exams.unpublishExam(exam.id);
+      }
+    } catch (err) {
+      setActionError(translateExamMessage(t, extractExamError(err).formError));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(examId) {
+    setBusyId(examId);
+    setActionError("");
+    try {
+      await exams.deleteExam(examId);
+    } catch (err) {
+      setActionError(translateExamMessage(t, extractExamError(err).formError));
+    } finally {
+      setBusyId(null);
+    }
   }
 
   const emptyKey = tab === "all" ? "empty" : `empty${tab === "done" ? "Done" : "Mine"}`;
   const activeLoading =
-    tab === "done" ? exams.isAttemptsLoading && !exams.attemptsLoaded : exams.isLoading && !exams.hasLoaded;
-  const activeError = tab === "done" ? exams.attemptsError ?? exams.error : exams.error;
+    tab === "done"
+      ? exams.isAttemptsLoading && !exams.attemptsLoaded
+      : tab === "mine"
+        ? exams.isMyAuthoredLoading && !exams.myAuthoredLoaded
+        : exams.isLoading && !exams.hasLoaded;
+  const activeError =
+    tab === "done"
+      ? exams.attemptsError ?? exams.error
+      : tab === "mine"
+        ? exams.myAuthoredError
+        : exams.error;
 
   return (
     <>
@@ -179,17 +307,39 @@ function Exams() {
         <TypeTabs value={tab} onChange={changeTab} tabs={tabs} />
       </StudyHeader>
 
-      {tab === "mine" &&
-        (exams.isAuthoringSupported ? (
+      {tab === "mine" && exams.canAuthorExams && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "16px" }}>
           <CreateExamButton />
-        ) : (
-          <p className="community-disclaimer">
-            <Icon name="flag" size={16} />
-            <span>{t("community.exams.authoringUnsupported")}</span>
-          </p>
-        ))}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {["all", "published", "draft"].map((statusOption) => (
+                <button
+                  key={statusOption}
+                  type="button"
+                  className={`builder-chip ${statusFilter === statusOption ? "is-active" : ""}`}
+                  onClick={() => setStatusFilter(statusOption)}
+                >
+                  {t(`community.exams.status.${statusOption}`)}
+                </button>
+              ))}
+            </div>
+            {exams.isAdmin && (
+              <Link to="/admin/exams" className="exam-button exam-button--ghost exam-button--sm">
+                <Icon name="shield" size={14} />
+                {t("community.exams.openAdminManage")}
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
 
-      {tabExams.length > 0 && (
+      {actionError && (
+        <p className="exam-error" role="alert" style={{ marginBottom: "12px" }}>
+          {actionError}
+        </p>
+      )}
+
+      {tab !== "mine" && tabExams.length > 0 && (
         <CatalogFilters
           {...place.filterProps}
           sort={sort}
@@ -211,8 +361,12 @@ function Exams() {
             type="button"
             className="search-clear"
             onClick={() => {
-              exams.reload().catch(() => {});
-              exams.reloadAttempts().catch(() => {});
+              if (tab === "mine") {
+                exams.reloadMyExams().catch(() => {});
+              } else {
+                exams.reload().catch(() => {});
+                exams.reloadAttempts().catch(() => {});
+              }
             }}
           >
             {t("community.exams.retry")}
@@ -222,7 +376,16 @@ function Exams() {
         <>
           <ul className="exams-list">
             {paged.visible.map((exam) => (
-              <ExamCard key={exam.id} exam={exam} result={exams.results[exam.id]} me={me} />
+              <ExamCard
+                key={exam.id}
+                exam={exam}
+                result={exams.results[exam.id]}
+                me={me}
+                showManageActions={tab === "mine"}
+                onPublishToggle={handlePublishToggle}
+                onDelete={handleDelete}
+                busyId={busyId}
+              />
             ))}
           </ul>
           {paged.hasMore && <ShowMoreButton remaining={paged.remaining} onClick={paged.showMore} />}
@@ -233,7 +396,7 @@ function Exams() {
           title={isSearching ? t("community.search.noResults", { query: query.trim() }) : t("community.catalog.noneHere")}
           text={t("community.search.noResultsText")}
         >
-          {place.isFiltered && (
+          {tab !== "mine" && place.isFiltered && (
             <button type="button" className="search-clear" onClick={place.filterProps.onClear}>
               {t("community.catalog.clearFilters")}
             </button>
@@ -243,7 +406,7 @@ function Exams() {
         <EmptyState
           icon="checkSquare"
           title={t(`community.exams.${emptyKey}.title`)}
-          text={tab === "mine" ? null : t(`community.exams.${emptyKey}.text`)}
+          text={t(`community.exams.${emptyKey}.text`)}
         />
       )}
     </>

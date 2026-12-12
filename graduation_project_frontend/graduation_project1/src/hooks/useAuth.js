@@ -39,11 +39,20 @@ function buildSession(authResponse) {
   };
 }
 
+function getNormalizedRoles(user) {
+  if (!Array.isArray(user?.roles)) return [];
+  return user.roles
+    .map((role) => String(role ?? "").trim())
+    .filter(Boolean);
+}
+
+function hasRole(user, roleName) {
+  const target = String(roleName ?? "").toLowerCase();
+  return getNormalizedRoles(user).some((role) => role.toLowerCase() === target);
+}
+
 function hasAdminRole(user) {
-  return Boolean(
-    Array.isArray(user?.roles) &&
-      user.roles.some((role) => String(role).toLowerCase() === "admin"),
-  );
+  return hasRole(user, "admin");
 }
 
 const listeners = new Set();
@@ -225,15 +234,24 @@ export function useAuth() {
   }
 
   const session = state.session && !isSessionExpired(state.session) ? state.session : null;
+  const user = session?.user ?? null;
+  const roles = getNormalizedRoles(user);
+  const isAdmin = hasAdminRole(user);
+  const isInstructor = hasRole(user, "instructor");
+  const isStudent = hasRole(user, "student");
 
   return {
-    isLoggedIn: Boolean(session?.token && session?.user),
+    isLoggedIn: Boolean(session?.token && user),
     isChecking: state.isChecking,
     token: session?.token ?? null,
     expiresAt: session?.expiresAt ?? null,
-    user: session?.user ?? null,
-    account: session?.user?.username ?? "",
-    isAdmin: hasAdminRole(session?.user),
+    user,
+    roles,
+    account: user?.username ?? "",
+    isAdmin,
+    isInstructor,
+    isStudent,
+    canAuthorExams: isInstructor || isAdmin,
     login,
     register,
     logout,

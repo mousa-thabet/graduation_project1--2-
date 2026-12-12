@@ -326,11 +326,96 @@ public sealed class AuthService : IAuthService
         return PasswordResetStatus.Succeeded;
     }
 
-    public Task<RoleAssignmentResult> GrantInstructorRoleAsync(
+    public async Task<RoleAssignmentResult> GrantInstructorRoleAsync(
         Guid targetUserId,
         CancellationToken cancellationToken = default)
     {
-        return GrantRoleAsync(targetUserId, IdentityRoleInitializer.InstructorRole, cancellationToken);
+        if (targetUserId == Guid.Empty)
+        {
+            return new RoleAssignmentResult(RoleAssignmentStatus.UserNotFound);
+        }
+
+        var user = await _userManager.FindByIdAsync(targetUserId.ToString());
+        if (user is null || !user.IsActive || user.IsDeleted)
+        {
+            return new RoleAssignmentResult(RoleAssignmentStatus.UserNotFound);
+        }
+
+        if (await _userManager.IsInRoleAsync(user, IdentityRoleInitializer.AdminRole))
+        {
+            return new RoleAssignmentResult(RoleAssignmentStatus.AdminCannotBeConvertedToInstructor);
+        }
+
+        var hasStudentRole = await _userManager.IsInRoleAsync(user, IdentityRoleInitializer.StudentRole);
+        var hasInstructorRole = await _userManager.IsInRoleAsync(user, IdentityRoleInitializer.InstructorRole);
+
+        if (!hasStudentRole && hasInstructorRole)
+        {
+            return new RoleAssignmentResult(
+                RoleAssignmentStatus.Succeeded,
+                await ToUserResponseAsync(user));
+        }
+
+        if (!await _roleManager.RoleExistsAsync(IdentityRoleInitializer.InstructorRole))
+        {
+            var createRoleResult = await _roleManager.CreateAsync(
+                new IdentityRole<Guid>(IdentityRoleInitializer.InstructorRole));
+            if (!createRoleResult.Succeeded)
+            {
+                return new RoleAssignmentResult(
+                    RoleAssignmentStatus.Failed,
+                    Errors: createRoleResult.Errors.Select(error => error.Description).ToArray());
+            }
+        }
+
+        await using var transaction = _dbContext.Database.IsRelational()
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        if (hasStudentRole)
+        {
+            var removeStudentResult = await _userManager.RemoveFromRoleAsync(
+                user,
+                IdentityRoleInitializer.StudentRole);
+            if (!removeStudentResult.Succeeded)
+            {
+                if (transaction is not null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+
+                return new RoleAssignmentResult(
+                    RoleAssignmentStatus.Failed,
+                    Errors: removeStudentResult.Errors.Select(error => error.Description).ToArray());
+            }
+        }
+
+        if (!hasInstructorRole)
+        {
+            var addInstructorResult = await _userManager.AddToRoleAsync(
+                user,
+                IdentityRoleInitializer.InstructorRole);
+            if (!addInstructorResult.Succeeded)
+            {
+                if (transaction is not null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+
+                return new RoleAssignmentResult(
+                    RoleAssignmentStatus.Failed,
+                    Errors: addInstructorResult.Errors.Select(error => error.Description).ToArray());
+            }
+        }
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return new RoleAssignmentResult(
+            RoleAssignmentStatus.Succeeded,
+            await ToUserResponseAsync(user));
     }
 
     public Task<RoleAssignmentResult> GrantAdminRoleAsync(

@@ -81,6 +81,11 @@ const NAV_ITEMS = [
     to: "/admin/library",
     icon: "music",
   },
+  {
+    id: "exams",
+    to: "/admin/exams",
+    icon: "checkSquare",
+  },
 ];
 
 function AdminLayout() {

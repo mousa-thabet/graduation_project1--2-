@@ -4,6 +4,8 @@
 export const examPath = (id, attemptId) =>
   attemptId ? `/community/exams/${id}?attemptId=${encodeURIComponent(attemptId)}` : `/community/exams/${id}`;
 
+export const examAttemptsPath = (id) => `/community/exams/${id}/attempts`;
+
 // قسم إنشاء امتحان
 export const CREATE_EXAM_PATH = "/community/create-exam";
 export const editExamPath = (id) => `${CREATE_EXAM_PATH}/${id}`;

@@ -15,6 +15,10 @@ public sealed class ExamAttemptDetailResponse
     public bool IsSubmitted { get; init; }
     public bool IsExpired { get; init; }
     public int? Score { get; init; }
+    public int MaxScore { get; init; }
+    public int? PassingScore { get; init; }
+    public bool ShowResultsImmediately { get; init; } = true;
+    public bool ShowCorrectAnswers { get; init; } = true;
     public int TotalQuestions { get; init; }
     public IReadOnlyList<ExamQuestionResponse> Questions { get; init; } = [];
 }

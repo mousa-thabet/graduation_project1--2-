@@ -172,6 +172,11 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(IdentityRoleInitializer.AdminRole));
     options.AddPolicy("InstructorOnly", policy => policy.RequireRole(IdentityRoleInitializer.InstructorRole));
+    options.AddPolicy(
+        "ExamAuthor",
+        policy => policy.RequireRole(
+            IdentityRoleInitializer.InstructorRole,
+            IdentityRoleInitializer.AdminRole));
 });
 
 builder.Services.AddRateLimiter(options =>

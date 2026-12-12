@@ -38,6 +38,7 @@ public enum RoleAssignmentStatus
 {
     Succeeded,
     UserNotFound,
+    AdminCannotBeConvertedToInstructor,
     Failed
 }
 

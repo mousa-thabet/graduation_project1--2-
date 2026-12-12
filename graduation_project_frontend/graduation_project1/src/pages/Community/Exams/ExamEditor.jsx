@@ -7,49 +7,115 @@ import EmptyState from "../../Study/EmptyState/EmptyState.jsx";
 import { PostOrigin } from "../CommunityPostCard/CommunityPostCard.jsx";
 import ExamQuestion from "./ExamQuestion.jsx";
 import { GENERAL_ID, findCommunity, localName } from "../../../data/communities.js";
+import { useServerCommunities } from "../../../hooks/useServerCommunities.js";
+import { useAuth } from "../../../hooks/useAuth.js";
+import { getCoursesRequest } from "../../../api/courses.js";
+import { buildMediaContentPath, uploadMediaRequest } from "../../../api/media.js";
+import { extractExamError, translateExamMessage } from "../../../api/examErrors.js";
 import { useMediaUrl } from "../../../hooks/useMediaUrl.js";
-import { deleteImages, examImages } from "../../../hooks/useExams.js";
-import { saveMedia } from "../../../utils/mediaStore.js";
 import { CREATE_EXAM_PATH, examPath, optionLetter } from "./examUtils.js";
 import "../../Study/Search/Search.css";
 import "./Exams.css";
 import "./ExamEditor.css";
 
-// حدود الامتحان
-const MAX_QUESTIONS = 50;
+const MAX_QUESTIONS = 100;
 const MIN_OPTIONS = 2;
-const MAX_OPTIONS = 5;
+const MAX_MC_OPTIONS = 5;
+const MAX_MS_OPTIONS = 6;
 const MAX_TITLE_LENGTH = 80;
 const DURATIONS = [3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const TABLE_LIMITS = { rows: 10, cols: 6 };
-// مسودة الامتحان الجديد (بتضل لو سكّرت الصفحة ورجعت)
-const DRAFT_KEY = "areatk-community-exam-draft";
+const DRAFT_KEY = "areatk-community-exam-draft-v2";
 
-// سؤال فاضي: خياران، وما في جواب صحيح لسا (لازم تحط دائرة على واحد)
-// image / table / code / explanation: null = مش مضاف
-const newQuestion = () => ({
+const QUESTION_TYPES = ["MultipleChoice", "MultipleSelect", "TrueFalse", "ShortAnswer"];
+
+const newQuestion = (type = "MultipleChoice", trueLabel = "True", falseLabel = "False") => ({
   id: crypto.randomUUID(),
+  type,
+  points: 1,
   text: "",
-  options: ["", ""],
-  answer: null,
+  options:
+    type === "TrueFalse"
+      ? [trueLabel, falseLabel]
+      : type === "ShortAnswer"
+        ? []
+        : ["", ""],
+  answer: type === "MultipleChoice" || type === "TrueFalse" ? null : null,
+  correctAnswers: [],
+  acceptedAnswers: type === "ShortAnswer" ? [""] : [],
+  isCaseSensitive: false,
+  imageMediaId: null,
   image: null,
   table: null,
   code: null,
   explanation: null,
 });
 
-// جدول جديد 3×3 وأول صف عناوين
 const newTable = () => ({ hasHeader: true, rows: Array.from({ length: 3 }, () => ["", "", ""]) });
 
-// سؤال محفوظ ← سؤال بالمحرّر (الحقول الناقصة بتصير null)
-const toEditable = (question) => ({
-  ...newQuestion(),
-  ...question,
-  options: [...question.options],
-  table: question.table ? { ...question.table, rows: question.table.rows.map((row) => [...row]) } : null,
-  explanation: question.explanation ?? null,
-});
+function toLocalDateTimeInput(utcIso) {
+  if (!utcIso) return "";
+  const date = new Date(utcIso);
+  if (Number.isNaN(date.getTime())) return "";
+  const offsetMs = date.getTimezoneOffset() * 60 * 1000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
+function toUtcIsoFromLocal(localValue) {
+  if (!localValue || !String(localValue).trim()) return null;
+  const date = new Date(localValue);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+function toEditable(question) {
+  const type = QUESTION_TYPES.includes(question.type) ? question.type : "MultipleChoice";
+  const rawOptions = Array.isArray(question.options) ? question.options : [];
+  const optionTexts = rawOptions.map((o) => (typeof o === "string" ? o : o.text ?? ""));
+
+  let answer = null;
+  let correctAnswers = [];
+
+  if (rawOptions.length > 0 && typeof rawOptions[0] === "object") {
+    const correctIndices = rawOptions
+      .map((o, idx) => (o.isCorrect || (question.correctOptionId && o.id === question.correctOptionId) ? idx : -1))
+      .filter((idx) => idx !== -1);
+
+    if (type === "MultipleSelect") {
+      correctAnswers = correctIndices;
+    } else {
+      answer = correctIndices[0] ?? null;
+    }
+  } else {
+    answer = typeof question.answer === "number" ? question.answer : null;
+    correctAnswers = Array.isArray(question.correctAnswers) ? question.correctAnswers : [];
+  }
+
+  return {
+    id: question.id || crypto.randomUUID(),
+    type,
+    points: Math.max(1, Number(question.points ?? 1)),
+    text: question.text ?? "",
+    options: optionTexts,
+    answer,
+    correctAnswers,
+    acceptedAnswers:
+      type === "ShortAnswer"
+        ? Array.isArray(question.acceptedAnswers) && question.acceptedAnswers.length > 0
+          ? [...question.acceptedAnswers]
+          : [""]
+        : [],
+    isCaseSensitive: Boolean(question.isCaseSensitive),
+    imageMediaId: question.imageMediaId ?? null,
+    image: question.imageMediaId ? buildMediaContentPath(question.imageMediaId) : question.image ?? null,
+    table: question.table
+      ? { ...question.table, rows: question.table.rows.map((row) => [...row]) }
+      : null,
+    code: question.code ?? null,
+    explanation: question.explanation ?? null,
+  };
+}
 
 function loadDraft() {
   try {
@@ -59,45 +125,134 @@ function loadDraft() {
   }
 }
 
-// مشاكل السؤال: text (بدون نص)، options (خيار فاضي)، answer (ما في جواب صحيح)
 function issuesOf(question) {
   const issues = [];
-  if (!question.text.trim()) issues.push("text");
-  if (question.options.some((option) => !option.trim())) issues.push("options");
-  if (question.answer === null) issues.push("answer");
+  if (!String(question.text ?? "").trim()) issues.push("text");
+  if (!Number.isInteger(Number(question.points)) || Number(question.points) < 1) {
+    issues.push("points");
+  }
+
+  if (question.type === "ShortAnswer") {
+    const validAnswers = (question.acceptedAnswers ?? []).filter((a) => String(a ?? "").trim());
+    if (validAnswers.length === 0) issues.push("answer");
+  } else if (question.type === "MultipleSelect") {
+    if ((question.options ?? []).length < 2 || question.options.some((o) => !String(o ?? "").trim())) {
+      issues.push("options");
+    }
+    if (!Array.isArray(question.correctAnswers) || question.correctAnswers.length === 0) {
+      issues.push("answer");
+    }
+  } else {
+    if ((question.options ?? []).length < 2 || question.options.some((o) => !String(o ?? "").trim())) {
+      issues.push("options");
+    }
+    if (question.answer === null || question.answer === undefined) {
+      issues.push("answer");
+    }
+  }
+
   return issues;
 }
 
-// الجدول بدون صفوف وأعمدة فاضية بالآخر، أو null إذا كله فاضي
 function cleanTable(table) {
   if (!table) return null;
   const rows = table.rows.map((row) => row.map((cell) => cell.trim()));
   if (rows.every((row) => row.every((cell) => !cell))) return null;
-  return { hasHeader: table.hasHeader, rows };
+
+  let lastRow = rows.length - 1;
+  while (lastRow > 0 && rows[lastRow].every((cell) => !cell)) lastRow -= 1;
+
+  let lastCol = rows[0].length - 1;
+  while (lastCol > 0 && rows.slice(0, lastRow + 1).every((row) => !row[lastCol])) lastCol -= 1;
+
+  return {
+    hasHeader: table.hasHeader,
+    rows: rows.slice(0, lastRow + 1).map((row) => row.slice(0, lastCol + 1)),
+  };
 }
 
-// السؤال زي ما بينحفظ: بس الحقول المستخدمة
-function cleanQuestion({ id, text, options, answer, image, table, code, explanation }) {
-  const question = { id, text: text.trim(), options: options.map((option) => option.trim()), answer };
-  const cleanedTable = cleanTable(table);
+function toPreviewQuestion(question) {
+  const table = cleanTable(question.table);
+  const options = (question.options ?? []).map((optText, idx) => ({
+    id: `preview-opt-${idx}`,
+    displayOrder: idx + 1,
+    text: String(optText ?? "").trim(),
+  }));
 
-  if (image) question.image = image;
-  if (cleanedTable) question.table = cleanedTable;
-  if (code?.trim()) question.code = code.replace(/\s+$/, "");
-  if (explanation?.trim()) question.explanation = explanation.trim();
-  return question;
+  const correctOptionId =
+    (question.type === "MultipleChoice" || question.type === "TrueFalse") &&
+    typeof question.answer === "number" &&
+    options[question.answer]
+      ? options[question.answer].id
+      : null;
+
+  const correctOptionIds =
+    question.type === "MultipleSelect"
+      ? (question.correctAnswers ?? [])
+          .map((idx) => options[idx]?.id)
+          .filter(Boolean)
+      : correctOptionId
+        ? [correctOptionId]
+        : [];
+
+  return {
+    id: question.id,
+    type: question.type,
+    points: Math.max(1, Number(question.points ?? 1)),
+    text: String(question.text ?? "").trim(),
+    options,
+    answer: question.answer,
+    correctOptionId,
+    correctOptionIds,
+    acceptedAnswers: (question.acceptedAnswers ?? []).map((a) => String(a ?? "").trim()).filter(Boolean),
+    isCaseSensitive: Boolean(question.isCaseSensitive),
+    image: question.image || (question.imageMediaId ? buildMediaContentPath(question.imageMediaId) : null),
+    table,
+    code: question.code?.trim() ? question.code : null,
+    explanation: question.explanation?.trim() ? question.explanation.trim() : null,
+  };
 }
 
-/* =========================================
-   مرفقات السؤال بالمحرّر
-   ========================================= */
+function toBackendQuestionPayload(question, index) {
+  const table = cleanTable(question.table);
+  const base = {
+    type: question.type,
+    points: Math.max(1, Number(question.points ?? 1)),
+    displayOrder: index + 1,
+    text: String(question.text ?? "").trim(),
+    imageMediaId: question.imageMediaId || null,
+    tableJson: table ? JSON.stringify(table) : null,
+    code: question.code?.trim() ? question.code : null,
+    explanation: question.explanation?.trim() ? question.explanation.trim() : null,
+    isCaseSensitive: Boolean(question.isCaseSensitive),
+  };
 
-/**
- * صورة السؤال: معاينة، تغيير، أو حذف.
- */
-function ImageField({ mediaId, onReplace, onRemove }) {
+  if (question.type === "ShortAnswer") {
+    return {
+      ...base,
+      options: null,
+      acceptedAnswers: (question.acceptedAnswers ?? [])
+        .map((a) => String(a ?? "").trim())
+        .filter(Boolean),
+    };
+  }
+
+  return {
+    ...base,
+    acceptedAnswers: null,
+    options: (question.options ?? []).map((optText, idx) => ({
+      text: String(optText ?? "").trim(),
+      isCorrect:
+        question.type === "MultipleSelect"
+          ? (question.correctAnswers ?? []).includes(idx)
+          : question.answer === idx,
+    })),
+  };
+}
+
+function ImageField({ mediaSource, onReplace, onRemove }) {
   const { t } = useTranslation();
-  const { url } = useMediaUrl(mediaId);
+  const { url } = useMediaUrl(mediaSource);
 
   return (
     <div className="builder-block builder-image">
@@ -116,9 +271,6 @@ function ImageField({ mediaId, onReplace, onRemove }) {
   );
 }
 
-/**
- * محرّر الجدول: خلايا، إضافة وحذف صفوف وأعمدة، وأول صف عناوين.
- */
 function TableEditor({ table, onChange, onRemove }) {
   const { t } = useTranslation();
   const rowCount = table.rows.length;
@@ -198,9 +350,6 @@ function TableEditor({ table, onChange, onRemove }) {
   );
 }
 
-/**
- * محرّر الكود: خط ثابت العرض، من الشمال لليمين، وزر Tab بيدخل مسافتين.
- */
 function CodeEditor({ value, onChange, onRemove }) {
   const { t } = useTranslation();
 
@@ -244,16 +393,7 @@ function CodeEditor({ value, onChange, onRemove }) {
   );
 }
 
-/* =========================================
-   بطاقة سؤال بالمحرّر
-   ========================================= */
-
-/**
- * سؤال واحد: النص، المرفقات (صورة، جدول، كود)، الخيارات مع الجواب الصحيح، وشرح الإجابة.
- * أدوات: نقل لفوق ولتحت، تكرار، وحذف.
- * showIssues: بعد أول محاولة نشر، المشاكل بتنعرض جوا البطاقة
- */
-function QuestionCard({ question, index, total, showIssues, cardRef, onChange, onMove, onDuplicate, onRemove }) {
+function QuestionCard({ question, index, total, showIssues, token, cardRef, onChange, onMove, onDuplicate, onRemove }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
   const fileRef = useRef(null);
@@ -263,21 +403,83 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
   const issues = issuesOf(question);
   const isReady = issues.length === 0;
   const number = index + 1;
+  const maxOptions = question.type === "MultipleSelect" ? MAX_MS_OPTIONS : MAX_MC_OPTIONS;
+
+  function handleTypeChange(nextType) {
+    if (nextType === question.type) return;
+    if (nextType === "ShortAnswer") {
+      onChange({
+        type: nextType,
+        options: [],
+        answer: null,
+        correctAnswers: [],
+        acceptedAnswers: question.acceptedAnswers?.length ? question.acceptedAnswers : [""],
+      });
+      return;
+    }
+
+    if (nextType === "TrueFalse") {
+      onChange({
+        type: nextType,
+        options: [t("community.exams.builder.trueLabel"), t("community.exams.builder.falseLabel")],
+        answer: 0,
+        correctAnswers: [],
+        acceptedAnswers: [],
+      });
+      return;
+    }
+
+    const baseOpts =
+      question.options?.length >= 2
+        ? question.options.slice(0, nextType === "MultipleSelect" ? MAX_MS_OPTIONS : MAX_MC_OPTIONS)
+        : ["", ""];
+
+    onChange({
+      type: nextType,
+      options: baseOpts,
+      answer: nextType === "MultipleChoice" ? (typeof question.answer === "number" ? question.answer : 0) : null,
+      correctAnswers:
+        nextType === "MultipleSelect"
+          ? typeof question.answer === "number"
+            ? [question.answer]
+            : question.correctAnswers?.length
+              ? question.correctAnswers
+              : [0]
+          : [],
+      acceptedAnswers: [],
+    });
+  }
 
   function setOption(optionIndex, value) {
     onChange({ options: question.options.map((option, i) => (i === optionIndex ? value : option)) });
   }
 
-  // حذف خيار: إذا كان هو الصحيح يرجع السؤال بدون جواب، وإذا كان قبله ينزل رقم الجواب
+  function toggleCorrectMulti(optionIndex) {
+    const current = Array.isArray(question.correctAnswers) ? question.correctAnswers : [];
+    const next = current.includes(optionIndex)
+      ? current.filter((i) => i !== optionIndex)
+      : [...current, optionIndex].sort((a, b) => a - b);
+    onChange({ correctAnswers: next });
+  }
+
   function removeOption(optionIndex) {
     let answer = question.answer;
     if (answer === optionIndex) answer = null;
     else if (answer !== null && answer > optionIndex) answer -= 1;
 
-    onChange({ options: question.options.filter((_, i) => i !== optionIndex), answer });
+    const correctAnswers = (question.correctAnswers ?? [])
+      .filter((i) => i !== optionIndex)
+      .map((i) => (i > optionIndex ? i - 1 : i));
+
+    onChange({ options: question.options.filter((_, i) => i !== optionIndex), answer, correctAnswers });
   }
 
-  // رفع صورة: بتنحفظ بـ IndexedDB والسؤال بيحفظ رقمها بس
+  function setAcceptedAnswer(ansIndex, value) {
+    onChange({
+      acceptedAnswers: (question.acceptedAnswers ?? []).map((item, idx) => (idx === ansIndex ? value : item)),
+    });
+  }
+
   async function handleImage(event) {
     const file = event.target.files[0];
     event.target.value = "";
@@ -295,9 +497,16 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
     setImageError(null);
     setIsUploading(true);
     try {
-      const id = `exam-img-${crypto.randomUUID()}`;
-      await saveMedia(id, file);
-      onChange({ image: id }, id);
+      const uploaded = await uploadMediaRequest(
+        { file, purpose: "ExamQuestionImage" },
+        { token },
+      );
+      const mediaId = uploaded?.id ?? null;
+      if (!mediaId) throw new Error("Missing media ID");
+      onChange({
+        imageMediaId: mediaId,
+        image: buildMediaContentPath(mediaId),
+      });
     } catch {
       setImageError(t("community.exams.builder.image.failed"));
     } finally {
@@ -305,9 +514,8 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
     }
   }
 
-  // أزرار الإضافة: بس اللي مش مضاف لسا
   const attachments = [
-    { id: "image", icon: "image", isAdded: Boolean(question.image), add: () => fileRef.current.click() },
+    { id: "image", icon: "image", isAdded: Boolean(question.imageMediaId || question.image), add: () => fileRef.current.click() },
     { id: "table", icon: "table", isAdded: question.table !== null, add: () => onChange({ table: newTable() }) },
     { id: "code", icon: "code", isAdded: question.code !== null, add: () => onChange({ code: "" }) },
     { id: "explanation", icon: "feather", isAdded: question.explanation !== null, add: () => onChange({ explanation: "" }) },
@@ -373,6 +581,31 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
         </div>
       </header>
 
+      {/* نوع السؤال والنقاط */}
+      <div className="builder-question__meta">
+        <label className="exam-field exam-field--inline">
+          <span>{t("community.exams.builder.questionType")}</span>
+          <select value={question.type} onChange={(e) => handleTypeChange(e.target.value)}>
+            {QUESTION_TYPES.map((typeOption) => (
+              <option key={typeOption} value={typeOption}>
+                {t(`community.exams.types.${typeOption}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="exam-field exam-field--inline">
+          <span>{t("community.exams.builder.points")}</span>
+          <input
+            type="number"
+            min={1}
+            max={100}
+            value={question.points}
+            onChange={(e) => onChange({ points: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })}
+          />
+        </label>
+      </div>
+
       <textarea
         className="builder-question__text"
         data-question-text
@@ -386,10 +619,13 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
         onChange={(event) => onChange({ text: event.target.value })}
       />
 
-      {/* المرفقات المضافة */}
       {isUploading && <div className="builder-block builder-image__loading">{t("community.exams.builder.image.uploading")}</div>}
-      {question.image && !isUploading && (
-        <ImageField mediaId={question.image} onReplace={() => fileRef.current.click()} onRemove={() => onChange({ image: null })} />
+      {(question.image || question.imageMediaId) && !isUploading && (
+        <ImageField
+          mediaSource={question.image || buildMediaContentPath(question.imageMediaId)}
+          onReplace={() => fileRef.current.click()}
+          onRemove={() => onChange({ image: null, imageMediaId: null })}
+        />
       )}
       {question.table && (
         <TableEditor table={question.table} onChange={(table) => onChange({ table })} onRemove={() => onChange({ table: null })} />
@@ -403,7 +639,6 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
         </p>
       )}
 
-      {/* أضف للسؤال: صورة، جدول، كود، شرح */}
       {attachments.length > 0 && (
         <div className="builder-attach">
           <span>{t("community.exams.builder.attach")}</span>
@@ -417,66 +652,141 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
       )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleImage} />
 
-      {/* الخيارات: الدائرة تحدد الجواب الصحيح */}
-      <div className="builder-options">
-        <div className="builder-options__head">
-          <strong>{t("community.exams.builder.options")}</strong>
-          <span>{t("community.exams.builder.optionsHint")}</span>
-        </div>
-
-        <ol className="exam-editor__options" role="radiogroup" aria-label={t("community.exams.form.correct")}>
-          {question.options.map((option, optionIndex) => {
-            const isCorrect = question.answer === optionIndex;
-            const letter = optionLetter(optionIndex, language);
-
-            return (
-              <li key={optionIndex} className={`exam-editor__option ${isCorrect ? "is-correct" : ""}`}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={isCorrect}
-                  className="exam-circle"
-                  aria-label={t("community.exams.form.markCorrect", { letter })}
-                  title={t("community.exams.form.markCorrect", { letter })}
-                  onClick={() => onChange({ answer: optionIndex })}
-                >
-                  {isCorrect ? <Icon name="check" size={16} strokeWidth={3} /> : letter}
-                </button>
-
+      {question.type === "ShortAnswer" ? (
+        <div className="builder-options">
+          <div className="builder-options__head">
+            <strong>{t("community.exams.builder.shortAnswersTitle")}</strong>
+            <span>{t("community.exams.builder.shortAnswersHint")}</span>
+          </div>
+          <ol className="exam-editor__options">
+            {(question.acceptedAnswers ?? []).map((ans, ansIndex) => (
+              <li key={ansIndex} className="exam-editor__option is-correct">
+                <span className="exam-circle" aria-hidden="true">
+                  <Icon name="check" size={15} strokeWidth={3} />
+                </span>
                 <input
                   dir="auto"
-                  value={option}
+                  value={ans}
                   maxLength={200}
-                  placeholder={t("community.exams.form.optionPlaceholder", { letter })}
-                  aria-invalid={showIssues && !option.trim()}
-                  onChange={(event) => setOption(optionIndex, event.target.value)}
+                  placeholder={t("community.exams.builder.shortAnswerPlaceholder")}
+                  aria-invalid={showIssues && issues.includes("answer") && !String(ans ?? "").trim()}
+                  onChange={(e) => setAcceptedAnswer(ansIndex, e.target.value)}
                 />
-
-                {question.options.length > MIN_OPTIONS && (
+                {(question.acceptedAnswers ?? []).length > 1 && (
                   <button
                     type="button"
                     className="exam-icon-button"
                     aria-label={t("community.exams.form.removeOption")}
-                    title={t("community.exams.form.removeOption")}
-                    onClick={() => removeOption(optionIndex)}
+                    onClick={() =>
+                      onChange({
+                        acceptedAnswers: question.acceptedAnswers.filter((_, i) => i !== ansIndex),
+                      })
+                    }
                   >
                     <Icon name="x" size={16} />
                   </button>
                 )}
               </li>
-            );
-          })}
-        </ol>
+            ))}
+          </ol>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+            {(question.acceptedAnswers ?? []).length < 10 && (
+              <button
+                type="button"
+                className="exam-add"
+                onClick={() => onChange({ acceptedAnswers: [...(question.acceptedAnswers ?? []), ""] })}
+              >
+                <Icon name="plus" size={15} strokeWidth={2.5} />
+                {t("community.exams.builder.addAcceptedAnswer")}
+              </button>
+            )}
+            <label className="builder-check">
+              <input
+                type="checkbox"
+                checked={Boolean(question.isCaseSensitive)}
+                onChange={(e) => onChange({ isCaseSensitive: e.target.checked })}
+              />
+              {t("community.exams.builder.caseSensitive")}
+            </label>
+          </div>
+        </div>
+      ) : (
+        <div className="builder-options">
+          <div className="builder-options__head">
+            <strong>{t("community.exams.builder.options")}</strong>
+            <span>
+              {t(
+                question.type === "MultipleSelect"
+                  ? "community.exams.builder.optionsHintMulti"
+                  : "community.exams.builder.optionsHint",
+              )}
+            </span>
+          </div>
 
-        {question.options.length < MAX_OPTIONS && (
-          <button type="button" className="exam-add" onClick={() => onChange({ options: [...question.options, ""] })}>
-            <Icon name="plus" size={15} strokeWidth={2.5} />
-            {t("community.exams.form.addOption")}
-          </button>
-        )}
-      </div>
+          <ol
+            className="exam-editor__options"
+            role={question.type === "MultipleSelect" ? "group" : "radiogroup"}
+            aria-label={t("community.exams.form.correct")}
+          >
+            {question.options.map((option, optionIndex) => {
+              const isCorrect =
+                question.type === "MultipleSelect"
+                  ? (question.correctAnswers ?? []).includes(optionIndex)
+                  : question.answer === optionIndex;
+              const letter = optionLetter(optionIndex, language);
 
-      {/* شرح الإجابة: بيظهر للطالب بعد التسليم */}
+              return (
+                <li key={optionIndex} className={`exam-editor__option ${isCorrect ? "is-correct" : ""}`}>
+                  <button
+                    type="button"
+                    role={question.type === "MultipleSelect" ? "checkbox" : "radio"}
+                    aria-checked={isCorrect}
+                    className="exam-circle"
+                    aria-label={t("community.exams.form.markCorrect", { letter })}
+                    title={t("community.exams.form.markCorrect", { letter })}
+                    onClick={() =>
+                      question.type === "MultipleSelect"
+                        ? toggleCorrectMulti(optionIndex)
+                        : onChange({ answer: optionIndex })
+                    }
+                  >
+                    {isCorrect ? <Icon name="check" size={16} strokeWidth={3} /> : letter}
+                  </button>
+
+                  <input
+                    dir="auto"
+                    value={option}
+                    maxLength={200}
+                    placeholder={t("community.exams.form.optionPlaceholder", { letter })}
+                    aria-invalid={showIssues && !String(option ?? "").trim()}
+                    onChange={(event) => setOption(optionIndex, event.target.value)}
+                  />
+
+                  {question.type !== "TrueFalse" && question.options.length > MIN_OPTIONS && (
+                    <button
+                      type="button"
+                      className="exam-icon-button"
+                      aria-label={t("community.exams.form.removeOption")}
+                      title={t("community.exams.form.removeOption")}
+                      onClick={() => removeOption(optionIndex)}
+                    >
+                      <Icon name="x" size={16} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
+          {question.type !== "TrueFalse" && question.options.length < maxOptions && (
+            <button type="button" className="exam-add" onClick={() => onChange({ options: [...question.options, ""] })}>
+              <Icon name="plus" size={15} strokeWidth={2.5} />
+              {t("community.exams.form.addOption")}
+            </button>
+          )}
+        </div>
+      )}
+
       {question.explanation !== null && (
         <div className="builder-block">
           <div className="builder-block__head">
@@ -505,7 +815,6 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
         </div>
       )}
 
-      {/* شو ناقص (بعد أول محاولة نشر) */}
       {showIssues && !isReady && (
         <ul className="builder-question__issues" role="alert">
           {issues.map((issue) => (
@@ -517,15 +826,14 @@ function QuestionCard({ question, index, total, showIssues, cardRef, onChange, o
   );
 }
 
-/* =========================================
-   المعاينة: الامتحان زي ما بيشوفه الطالب
-   ========================================= */
 function BuilderPreview({ title, description, communityId, branchId, duration, questions }) {
   const { t } = useTranslation();
   const [answers, setAnswers] = useState({});
   const [showAnswers, setShowAnswers] = useState(false);
-  const community = findCommunity(communityId);
-  const shown = questions.map((question) => ({ ...cleanQuestion(question), answer: question.answer }));
+  const serverCommunities = useServerCommunities();
+  const community = serverCommunities.findCommunity(communityId) ?? findCommunity(communityId);
+  const shown = questions.map(toPreviewQuestion);
+  const totalPoints = shown.reduce((sum, q) => sum + Number(q.points ?? 1), 0);
 
   return (
     <div className="builder-preview">
@@ -539,7 +847,14 @@ function BuilderPreview({ title, description, communityId, branchId, duration, q
       </p>
 
       <section className="exam-intro" style={{ "--track": community?.color }}>
-        <PostOrigin post={{ communityId, branchId: branchId || null }} />
+        <PostOrigin
+          post={{
+            communityId,
+            branchId: branchId || null,
+            communityNameAr: community?.nameAr,
+            communityNameEn: community?.nameEn,
+          }}
+        />
         <h2 className="exam-intro__title" dir="auto">
           {title.trim() || t("community.exams.builder.untitled")}
         </h2>
@@ -557,6 +872,7 @@ function BuilderPreview({ title, description, communityId, branchId, duration, q
             <Icon name="clock" size={14} />
             {t("community.exams.minutes", { count: duration })}
           </span>
+          <span>{t("community.exams.pointsLabel", { count: totalPoints })}</span>
         </div>
       </section>
 
@@ -567,8 +883,9 @@ function BuilderPreview({ title, description, communityId, branchId, duration, q
             question={question}
             index={index}
             chosen={answers[question.id] ?? null}
-            onChoose={(optionIndex) => setAnswers((current) => ({ ...current, [question.id]: optionIndex }))}
+            onChoose={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))}
             isReview={showAnswers}
+            correctAnswersVisible={showAnswers}
           />
         ))}
       </div>
@@ -576,79 +893,122 @@ function BuilderPreview({ title, description, communityId, branchId, duration, q
   );
 }
 
-/* =========================================
-   قسم إنشاء امتحان
-   ========================================= */
-
-/**
- * إنشاء امتحان أو تعديله (شارة القيمة العلمية فقط):
- * /community/create-exam للجديد، و /community/create-exam/:examId لتعديل امتحاني بعد النشر.
- * صفحة عريضة بعمودين:
- * - الوسط: العنوان والوصف، والأسئلة (نص، صورة، جدول، كود، خيارات، وشرح الإجابة)، مع نقل وتكرار وحذف
- * - الجنب (ثابت): المكان والمدة، خريطة الأسئلة (جاهز أو ناقص)، والنشر
- * فوق: "تحرير" أو "معاينة" (الامتحان زي ما بيشوفه الطالب).
- * الامتحان الجديد بينحفظ كمسودة على الجهاز تلقائيًا لحد ما ينتشر.
- * editing: الامتحان اللي بنعدّله (أو null للجديد)
- */
 function ExamEditor({ editing }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { exams, badges, memberships, me } = useOutletContext();
+  const { exams, memberships } = useOutletContext();
+  const { token } = useAuth();
+  const serverCommunities = useServerCommunities();
   const language = i18n.resolvedLanguage;
 
-  const myPlaces = memberships.myCommunities.length > 0 ? memberships.myCommunities : [findCommunity(GENERAL_ID)];
-  // بالتعديل: مجتمع الامتحان بيضل بالقائمة حتى لو طلعت منه
-  const places =
-    editing && !myPlaces.some((place) => place.id === editing.communityId)
-      ? [findCommunity(editing.communityId), ...myPlaces]
-      : myPlaces;
+  const allCommunities =
+    serverCommunities.communities.length > 0
+      ? serverCommunities.communities
+      : memberships.myCommunities.length > 0
+        ? memberships.myCommunities
+        : [findCommunity(GENERAL_ID)];
 
-  // القيم المبدئية: من الامتحان اللي بنعدّله، أو من المسودة، أو فاضية
+  const defaultCommunityId = allCommunities[0]?.id ?? GENERAL_ID;
+
   const [exam, setExam] = useState(() => {
     if (editing) {
       return {
-        title: editing.title,
+        title: editing.title ?? "",
         description: editing.description ?? "",
-        communityId: editing.communityId,
+        communityId: editing.communityId ?? defaultCommunityId,
         branchId: editing.branchId ?? "",
-        duration: editing.duration,
-        questions: editing.questions.map(toEditable),
+        courseId: editing.courseId ?? "",
+        duration: editing.durationMinutes ?? editing.duration ?? 15,
+        passingScore: editing.passingScore ?? "",
+        maxAttempts: editing.maxAttempts ?? "",
+        startsAtLocal: toLocalDateTimeInput(editing.startsAtUtc),
+        endsAtLocal: toLocalDateTimeInput(editing.endsAtUtc),
+        showResultsImmediately: editing.showResultsImmediately !== false,
+        showCorrectAnswers: editing.showCorrectAnswers !== false,
+        questions: editing.questions?.length ? editing.questions.map(toEditable) : [newQuestion()],
       };
     }
 
     const draft = loadDraft();
     const isValidDraft = draft && Array.isArray(draft.questions) && draft.questions.length > 0;
-    const blank = { title: "", description: "", communityId: places[0].id, branchId: "", duration: 10, questions: [newQuestion()] };
+    const blank = {
+      title: "",
+      description: "",
+      communityId: defaultCommunityId,
+      branchId: "",
+      courseId: "",
+      duration: 15,
+      passingScore: "",
+      maxAttempts: "",
+      startsAtLocal: "",
+      endsAtLocal: "",
+      showResultsImmediately: true,
+      showCorrectAnswers: true,
+      questions: [newQuestion()],
+    };
     if (!isValidDraft) return blank;
 
-    // مجتمع المسودة لازم يكون من مجتمعاتي
-    const hasPlace = places.some((place) => place.id === draft.communityId);
+    const hasPlace = allCommunities.some((place) => place.id === draft.communityId);
     return {
       ...blank,
       ...draft,
-      communityId: hasPlace ? draft.communityId : places[0].id,
-      branchId: hasPlace ? draft.branchId : "",
+      communityId: hasPlace ? draft.communityId : defaultCommunityId,
+      branchId: hasPlace ? draft.branchId ?? "" : "",
+      courseId: hasPlace ? draft.courseId ?? "" : "",
       questions: draft.questions.map(toEditable),
     };
   });
-  const { title, description, communityId, branchId, duration, questions } = exam;
 
+  const {
+    title,
+    description,
+    communityId,
+    branchId,
+    courseId,
+    duration,
+    passingScore,
+    maxAttempts,
+    startsAtLocal,
+    endsAtLocal,
+    showResultsImmediately,
+    showCorrectAnswers,
+    questions,
+  } = exam;
+
+  const [courses, setCourses] = useState([]);
   const [view, setView] = useState("edit");
   const [showIssues, setShowIssues] = useState(false);
   const [error, setError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
-  // نروح على سؤال (أو العنوان) بعد ما تنرسم الصفحة
   const [scrollTarget, setScrollTarget] = useState(null);
   const cardRefs = useRef({});
   const titleRef = useRef(null);
-  // الصور اللي انرفعت بهاد المحرّر (اللي ما انستخدمت بتنحذف عند النشر)
-  const uploadedRef = useRef(new Set());
 
-  // المسودة: كل تغيير بالامتحان الجديد بينحفظ على الجهاز
   useEffect(() => {
     if (editing) return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(exam));
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(exam));
+    } catch {
+      // Ignore storage quota errors
+    }
   }, [exam, editing]);
+
+  useEffect(() => {
+    if (!communityId) return;
+    let active = true;
+    getCoursesRequest({ communityId, token })
+      .then((list) => {
+        if (!active) return;
+        setCourses(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (active) setCourses([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [communityId, token]);
 
   useEffect(() => {
     if (!scrollTarget || view !== "edit") return;
@@ -660,31 +1020,15 @@ function ExamEditor({ editing }) {
     setScrollTarget(null);
   }, [scrollTarget, view]);
 
-  const backTo = editing ? examPath(editing.id) : "/community/exams";
-  const pageTitle = t(editing ? "community.exams.edit" : "community.nav.createExam");
-
-  // بدون شارة القيمة العلمية: ما بيقدر ينشر امتحان
-  if (!badges.isScholar) {
-    return (
-      <>
-        <StudyHeader title={pageTitle} backTo="/community/exams" />
-        <EmptyState icon="lock" title={t("community.exams.lockedTitle")} text={t("community.exams.onlyScholars")}>
-          <Link to="/community/badges" className="search-clear">
-            {t("community.nav.badges")}
-          </Link>
-        </EmptyState>
-      </>
-    );
-  }
-
-  const community = findCommunity(communityId);
-  // فروع المجتمع اللي انضممت لها فقط (وفرع الامتحان نفسه بالتعديل)
-  const branchOptions = community.branches.filter(
-    (branch) => memberships.isBranchJoined(communityId, branch.id) || branch.id === editing?.branchId
-  );
+  const selectedCommunity = serverCommunities.findCommunity(communityId) ?? findCommunity(communityId);
+  const branchOptions = selectedCommunity?.branches ?? [];
   const durations = DURATIONS.includes(duration) ? DURATIONS : [...DURATIONS, duration].sort((a, b) => a - b);
+  const totalPoints = questions.reduce((sum, q) => sum + Math.max(1, Number(q.points ?? 1)), 0);
   const readyCount = questions.filter((question) => issuesOf(question).length === 0).length;
-  const hasContent = title.trim() || description.trim() || questions.some((question) => question.text.trim() || question.image);
+  const hasContent =
+    title.trim() || description.trim() || questions.some((question) => question.text.trim() || question.imageMediaId);
+  const backTo = editing ? examPath(editing.id) : "/community/exams?tab=mine";
+  const pageTitle = t(editing ? "community.exams.edit" : "community.nav.createExam");
 
   function update(changes) {
     setExam((current) => ({ ...current, ...changes }));
@@ -698,14 +1042,13 @@ function ExamEditor({ editing }) {
     setIsConfirmingDiscard(false);
   }
 
-  function updateQuestion(id, changes, uploadedImage) {
-    if (uploadedImage) uploadedRef.current.add(uploadedImage);
+  function updateQuestion(id, changes) {
     setQuestions((current) => current.map((question) => (question.id === id ? { ...question, ...changes } : question)));
   }
 
   function addQuestion() {
     if (questions.length >= MAX_QUESTIONS) return;
-    const question = newQuestion();
+    const question = newQuestion("MultipleChoice", t("community.exams.builder.trueLabel"), t("community.exams.builder.falseLabel"));
     setQuestions((current) => [...current, question]);
     setView("edit");
     setScrollTarget(question.id);
@@ -735,26 +1078,37 @@ function ExamEditor({ editing }) {
     setScrollTarget(id);
   }
 
-  // مسح المسودة: ضغطة للتأكيد، والثانية بتمسح
   function discardDraft() {
     if (!isConfirmingDiscard) {
       setIsConfirmingDiscard(true);
       return;
     }
 
-    deleteImages(examImages(exam));
     localStorage.removeItem(DRAFT_KEY);
-    setExam({ title: "", description: "", communityId: places[0].id, branchId: "", duration: 10, questions: [newQuestion()] });
+    setExam({
+      title: "",
+      description: "",
+      communityId: defaultCommunityId,
+      branchId: "",
+      courseId: "",
+      duration: 15,
+      passingScore: "",
+      maxAttempts: "",
+      startsAtLocal: "",
+      endsAtLocal: "",
+      showResultsImmediately: true,
+      showCorrectAnswers: true,
+      questions: [newQuestion()],
+    });
     setShowIssues(false);
     setError(null);
     setIsConfirmingDiscard(false);
     setScrollTarget("title");
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  async function submitWithStatus(targetStatus) {
+    if (isSaving) return;
 
-    // أول مشكلة: العنوان، أو أول سؤال ناقص
     if (!title.trim()) {
       setShowIssues(true);
       setError(t("community.exams.errors.title"));
@@ -763,37 +1117,76 @@ function ExamEditor({ editing }) {
       return;
     }
 
-    const firstInvalid = questions.findIndex((question) => issuesOf(question).length > 0);
-    if (firstInvalid !== -1) {
-      setShowIssues(true);
-      const issue = issuesOf(questions[firstInvalid])[0];
-      const errorKey = { text: "question", options: "options", answer: "answer" }[issue];
-      setError(t(`community.exams.errors.${errorKey}`, { number: firstInvalid + 1 }));
-      setView("edit");
-      setScrollTarget(questions[firstInvalid].id);
+    if (targetStatus === "Published" || questions.some((q) => String(q.text ?? "").trim())) {
+      const firstInvalid = questions.findIndex((question) => issuesOf(question).length > 0);
+      if (firstInvalid !== -1) {
+        setShowIssues(true);
+        const issue = issuesOf(questions[firstInvalid])[0];
+        const errorKey = { text: "question", options: "options", answer: "answer", points: "points" }[issue] || "question";
+        setError(t(`community.exams.errors.${errorKey}`, { number: firstInvalid + 1 }));
+        setView("edit");
+        setScrollTarget(questions[firstInvalid].id);
+        return;
+      }
+    }
+
+    const parsedPassingScore =
+      passingScore === "" || passingScore === null || passingScore === undefined ? null : Number(passingScore);
+    if (parsedPassingScore !== null && (Number.isNaN(parsedPassingScore) || parsedPassingScore < 0 || parsedPassingScore > totalPoints)) {
+      setError(t("community.exams.errors.passingScoreRange", { max: totalPoints }));
       return;
     }
 
-    const data = {
-      title: title.trim(),
-      description: description.trim(),
+    const parsedMaxAttempts =
+      maxAttempts === "" || maxAttempts === null || maxAttempts === undefined ? null : Number(maxAttempts);
+    if (parsedMaxAttempts !== null && (Number.isNaN(parsedMaxAttempts) || parsedMaxAttempts < 1)) {
+      setError(t("community.exams.errors.maxAttemptsMin"));
+      return;
+    }
+
+    const startsAtUtc = toUtcIsoFromLocal(startsAtLocal);
+    const endsAtUtc = toUtcIsoFromLocal(endsAtLocal);
+    if (startsAtUtc && endsAtUtc && new Date(endsAtUtc) <= new Date(startsAtUtc)) {
+      setError(t("community.exams.errors.scheduleOrder"));
+      return;
+    }
+
+    const readyQuestions = questions
+      .filter((q) => issuesOf(q).length === 0)
+      .map((q, index) => toBackendQuestionPayload(q, index));
+
+    const payload = {
       communityId,
       branchId: branchId || null,
-      duration,
-      questions: questions.map(cleanQuestion),
+      courseId: courseId || null,
+      title: title.trim(),
+      description: description.trim(),
+      durationMinutes: Number(duration),
+      passingScore: parsedPassingScore,
+      maxAttempts: parsedMaxAttempts,
+      startsAtUtc,
+      endsAtUtc,
+      showResultsImmediately: Boolean(showResultsImmediately),
+      showCorrectAnswers: Boolean(showCorrectAnswers),
+      status: targetStatus,
+      questions: readyQuestions,
     };
 
-    // صور انرفعت وبعدين انشالت أو تغيّرت: ما إلها لزمة
-    const used = new Set(examImages(data));
-    deleteImages([...uploadedRef.current].filter((image) => !used.has(image)));
-
-    // تعديل: نحفظ على نفس الامتحان، جديد: امتحان جديد والمسودة بتنمسح
-    if (editing) {
-      exams.updateExam(editing.id, data);
-      navigate(examPath(editing.id), { replace: true });
-    } else {
-      localStorage.removeItem(DRAFT_KEY);
-      navigate(examPath(exams.addExam(data, me)));
+    setIsSaving(true);
+    setError(null);
+    try {
+      let saved;
+      if (editing) {
+        saved = await exams.updateExam(editing.id, payload);
+      } else {
+        saved = await exams.createExam(payload);
+        localStorage.removeItem(DRAFT_KEY);
+      }
+      navigate(examPath(saved.id), { replace: true });
+    } catch (err) {
+      setError(translateExamMessage(t, extractExamError(err).formError));
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -822,12 +1215,11 @@ function ExamEditor({ editing }) {
         </div>
       </StudyHeader>
 
-      <form className="builder" noValidate onSubmit={handleSubmit}>
+      <form className="builder" noValidate onSubmit={(e) => { e.preventDefault(); submitWithStatus(editing ? editing.status : "Published"); }}>
         <div className="builder__main">
           {view === "edit" ? (
             <>
-              {/* الغلاف: العنوان والوصف */}
-              <section className="builder-cover" style={{ "--track": community.color }}>
+              <section className="builder-cover" style={{ "--track": selectedCommunity?.color }}>
                 <p className="builder-cover__intro">{t("community.exams.builder.intro")}</p>
                 <input
                   ref={titleRef}
@@ -859,10 +1251,11 @@ function ExamEditor({ editing }) {
                   index={index}
                   total={questions.length}
                   showIssues={showIssues}
+                  token={token}
                   cardRef={(element) => {
                     cardRefs.current[question.id] = element;
                   }}
-                  onChange={(changes, uploadedImage) => updateQuestion(question.id, changes, uploadedImage)}
+                  onChange={(changes) => updateQuestion(question.id, changes)}
                   onMove={(step) => moveQuestion(index, step)}
                   onDuplicate={() => duplicateQuestion(index)}
                   onRemove={() => removeQuestion(question.id)}
@@ -883,7 +1276,6 @@ function ExamEditor({ editing }) {
           )}
         </div>
 
-        {/* العمود الجانبي: الإعدادات، خريطة الأسئلة، والنشر */}
         <aside className="builder__side">
           <section className="builder-panel">
             <h2 className="builder-panel__title">
@@ -893,8 +1285,11 @@ function ExamEditor({ editing }) {
 
             <label className="exam-field">
               <span>{t("community.composer.community")}</span>
-              <select value={communityId} onChange={(event) => update({ communityId: event.target.value, branchId: "" })}>
-                {places.map((place) => (
+              <select
+                value={communityId}
+                onChange={(event) => update({ communityId: event.target.value, branchId: "", courseId: "" })}
+              >
+                {allCommunities.map((place) => (
                   <option key={place.id} value={place.id}>
                     {localName(place, language)}
                   </option>
@@ -915,6 +1310,18 @@ function ExamEditor({ editing }) {
             </label>
 
             <label className="exam-field">
+              <span>{t("community.exams.builder.course")}</span>
+              <select value={courseId} onChange={(event) => update({ courseId: event.target.value })}>
+                <option value="">{t("community.exams.builder.noCourse")}</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="exam-field">
               <span>{t("community.exams.form.duration")}</span>
               <select value={duration} onChange={(event) => update({ duration: Number(event.target.value) })}>
                 {durations.map((minutes) => (
@@ -923,6 +1330,71 @@ function ExamEditor({ editing }) {
                   </option>
                 ))}
               </select>
+            </label>
+
+            <div className="exam-field">
+              <span>{t("community.exams.builder.totalScore")}</span>
+              <strong style={{ fontSize: "15px" }}>{t("community.exams.pointsLabel", { count: totalPoints })}</strong>
+            </div>
+
+            <label className="exam-field">
+              <span>{t("community.exams.builder.passingScore")}</span>
+              <input
+                type="number"
+                min={0}
+                max={Math.max(totalPoints, 0)}
+                value={passingScore}
+                placeholder={t("community.exams.builder.optionalPlaceholder")}
+                onChange={(e) => update({ passingScore: e.target.value === "" ? "" : Number(e.target.value) })}
+              />
+            </label>
+
+            <label className="exam-field">
+              <span>{t("community.exams.builder.maxAttempts")}</span>
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                value={maxAttempts}
+                placeholder={t("community.exams.builder.unlimitedPlaceholder")}
+                onChange={(e) => update({ maxAttempts: e.target.value === "" ? "" : Number(e.target.value) })}
+              />
+            </label>
+
+            <label className="exam-field">
+              <span>{t("community.exams.builder.startsAt")}</span>
+              <input
+                type="datetime-local"
+                value={startsAtLocal}
+                onChange={(e) => update({ startsAtLocal: e.target.value })}
+              />
+            </label>
+
+            <label className="exam-field">
+              <span>{t("community.exams.builder.endsAt")}</span>
+              <input
+                type="datetime-local"
+                value={endsAtLocal}
+                onChange={(e) => update({ endsAtLocal: e.target.value })}
+              />
+            </label>
+
+            <label className="builder-check">
+              <input
+                type="checkbox"
+                checked={showResultsImmediately}
+                onChange={(e) => update({ showResultsImmediately: e.target.checked })}
+              />
+              {t("community.exams.builder.showResultsImmediately")}
+            </label>
+
+            <label className="builder-check">
+              <input
+                type="checkbox"
+                checked={showCorrectAnswers}
+                onChange={(e) => update({ showCorrectAnswers: e.target.checked })}
+              />
+              {t("community.exams.builder.showCorrectAnswers")}
             </label>
           </section>
 
@@ -981,18 +1453,66 @@ function ExamEditor({ editing }) {
               </p>
             )}
 
-            <button type="submit" className="exam-button builder-publish">
-              <Icon name={editing ? "check" : "send"} size={16} />
-              {t(editing ? "community.exams.form.save" : "community.exams.form.publish")}
-            </button>
+            {editing ? (
+              <>
+                <button
+                  type="button"
+                  className="exam-button builder-publish"
+                  disabled={isSaving}
+                  onClick={() => submitWithStatus(editing.status)}
+                >
+                  <Icon name="check" size={16} />
+                  {isSaving ? t("community.exams.builder.saving") : t("community.exams.form.save")}
+                </button>
+                <button
+                  type="button"
+                  className="exam-button exam-button--ghost"
+                  disabled={isSaving}
+                  onClick={() =>
+                    submitWithStatus(String(editing.status).toLowerCase() === "draft" ? "Published" : "Draft")
+                  }
+                >
+                  <Icon name={String(editing.status).toLowerCase() === "draft" ? "send" : "eyeOff"} size={16} />
+                  {t(
+                    String(editing.status).toLowerCase() === "draft"
+                      ? "community.exams.publishAction"
+                      : "community.exams.unpublishAction",
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="exam-button builder-publish"
+                  disabled={isSaving}
+                  onClick={() => submitWithStatus("Published")}
+                >
+                  <Icon name="send" size={16} />
+                  {isSaving ? t("community.exams.builder.saving") : t("community.exams.form.publish")}
+                </button>
+                <button
+                  type="button"
+                  className="exam-button exam-button--ghost"
+                  disabled={isSaving}
+                  onClick={() => submitWithStatus("Draft")}
+                >
+                  <Icon name="draft" size={16} />
+                  {t("community.exams.builder.saveDraft")}
+                </button>
+              </>
+            )}
+
             <Link to={backTo} className="exam-button exam-button--ghost">
               {t("community.exams.form.cancel")}
             </Link>
 
-            {/* تعديل امتحان: نتيجتك القديمة فيه بتنحذف */}
-            {editing && <p className="builder-panel__note">{t("community.exams.form.editNote")}</p>}
+            {editing?.latestVersionHasAttempts && (
+              <p className="builder-panel__note">
+                {t("community.exams.builder.versioningNote", { version: (editing.versionNumber ?? 1) + 1 })}
+              </p>
+            )}
 
-            {/* المسودة (للامتحان الجديد) */}
             {!editing && hasContent && (
               <div className="builder-draft">
                 <span>
@@ -1011,26 +1531,49 @@ function ExamEditor({ editing }) {
   );
 }
 
-/**
- * صفحة الإنشاء أو التعديل.
- * /community/create-exam/:examId: بس صاحب الامتحان بيقدر يعدّله (التجريبية مش إلنا)
- * key: صفحة جديدة لما ننتقل بين امتحان جديد وتعديل امتحان
- */
 function ExamEditorPage() {
   const { t } = useTranslation();
   const { examId } = useParams();
   const { exams } = useOutletContext();
-  const editing = examId ? exams.findExam(examId) : null;
+  const [loadedExam, setLoadedExam] = useState(null);
+  const [isLoading, setIsLoading] = useState(Boolean(examId));
+  const [loadError, setLoadError] = useState(null);
 
-  if (!exams.isAuthoringSupported) {
+  const { loadExamForAuthoring } = exams;
+
+  useEffect(() => {
+    if (!examId || !exams.canAuthorExams) {
+      setIsLoading(false);
+      return;
+    }
+
+    let active = true;
+    setIsLoading(true);
+    setLoadError(null);
+
+    loadExamForAuthoring(examId, { force: true })
+      .then((data) => {
+        if (!active) return;
+        setLoadedExam(data);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(extractExamError(err));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [examId, exams.canAuthorExams, loadExamForAuthoring]);
+
+  if (!exams.canAuthorExams) {
     return (
       <>
-        <StudyHeader title={t("community.exams.create")} backTo="/community/exams" />
-        <EmptyState
-          icon="lock"
-          title={t("community.exams.create")}
-          text={t("community.exams.authoringUnsupported")}
-        >
+        <StudyHeader title={t("community.nav.createExam")} backTo="/community/exams" />
+        <EmptyState icon="lock" title={t("community.exams.lockedTitle")} text={t("community.exams.onlyAuthors")}>
           <Link to="/community/exams" className="search-clear">
             {t("community.nav.exams")}
           </Link>
@@ -1039,16 +1582,34 @@ function ExamEditorPage() {
     );
   }
 
-  if (examId && !editing?.isMine) {
+  if (examId && isLoading) {
     return (
       <>
-        <StudyHeader title={t("community.exams.notFound")} backTo={CREATE_EXAM_PATH} />
-        <EmptyState icon="search" title={t("community.exams.notFound")} text={t("community.exams.notFoundText")} />
+        <StudyHeader title={t("community.exams.edit")} backTo="/community/exams?tab=mine" />
+        <EmptyState icon="checkSquare" title={t("community.exams.loadingExam")} />
       </>
     );
   }
 
-  return <ExamEditor key={examId ?? "new"} editing={editing} />;
+  if (examId && (loadError || !loadedExam)) {
+    const isForbidden = loadError?.status === 403;
+    return (
+      <>
+        <StudyHeader title={t("community.exams.notFound")} backTo="/community/exams?tab=mine" />
+        <EmptyState
+          icon={isForbidden ? "lock" : "search"}
+          title={t(isForbidden ? "community.exams.lockedTitle" : "community.exams.notFound")}
+          text={loadError ? translateExamMessage(t, loadError.formError) : t("community.exams.notFoundText")}
+        >
+          <Link to={CREATE_EXAM_PATH} className="search-clear">
+            {t("community.nav.createExam")}
+          </Link>
+        </EmptyState>
+      </>
+    );
+  }
+
+  return <ExamEditor key={examId ?? "new"} editing={examId ? loadedExam : null} />;
 }
 
 export default ExamEditorPage;

@@ -840,3 +840,114 @@
     margin-inline-start: 0;
   }
 }
+
+/* ----- شارات الحالة والنجاح وإدارة الامتحانات ----- */
+.exam-status-badge,
+.exam-pass-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.exam-status-badge.is-published,
+.exam-pass-badge.is-passed {
+  background-color: rgba(52, 211, 153, 0.14);
+  color: var(--color-success);
+}
+
+.exam-status-badge.is-draft {
+  background-color: rgba(251, 191, 36, 0.14);
+  color: var(--color-warning);
+}
+
+.exam-pass-badge.is-failed {
+  background-color: rgba(248, 113, 113, 0.14);
+  color: var(--color-danger);
+}
+
+.exam-card__manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.exam-button--sm {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* ----- نقاط السؤال والإجابة القصيرة وخريطة الأسئلة ----- */
+.exam-question__points {
+  margin-inline-start: auto;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.exam-short-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background-color: var(--color-surface-2);
+  font-size: 15px;
+  color: var(--color-text);
+  transition: border-color 0.2s ease;
+}
+
+.exam-short-input:focus {
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+.exam-question__accepted {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background-color: rgba(52, 211, 153, 0.1);
+  font-size: 13px;
+  color: var(--color-success);
+}
+
+.exam-nav-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.exam-nav-map__item {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background-color: var(--color-surface);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.exam-nav-map__item.is-answered {
+  border-color: rgba(52, 211, 153, 0.45);
+  background-color: rgba(52, 211, 153, 0.1);
+  color: var(--color-success);
+}
+
+.exam-nav-map__item.is-current {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-light);
+}

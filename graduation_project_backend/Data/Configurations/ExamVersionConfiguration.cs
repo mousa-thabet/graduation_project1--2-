@@ -36,6 +36,14 @@ public sealed class ExamVersionConfiguration : IEntityTypeConfiguration<ExamVers
 
         builder.ToTable(table => table.HasCheckConstraint(
             "CK_ExamVersions_DurationMinutes",
-            "[DurationMinutes] IN (3, 5, 10, 15, 20, 30, 45, 60, 90, 120)"));
+            "[DurationMinutes] >= 1 AND [DurationMinutes] <= 300"));
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_ExamVersions_TotalPoints",
+            "[TotalPoints] >= 0"));
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_ExamVersions_PassingScore",
+            "[PassingScore] IS NULL OR [PassingScore] >= 0"));
     }
 }

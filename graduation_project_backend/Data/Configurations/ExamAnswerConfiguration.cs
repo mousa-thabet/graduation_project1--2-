@@ -10,8 +10,18 @@ public sealed class ExamAnswerConfiguration : IEntityTypeConfiguration<ExamAnswe
     {
         builder.HasKey(answer => answer.Id);
 
+        builder.Property(answer => answer.SelectedOptionIdsJson)
+            .HasMaxLength(2000);
+
+        builder.Property(answer => answer.TextAnswer)
+            .HasMaxLength(1000);
+
         builder.Property(answer => answer.AnsweredAtUtc)
             .IsRequired();
+
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_ExamAnswers_EarnedPoints",
+            "[EarnedPoints] >= 0"));
 
         builder.HasIndex(answer => new { answer.ExamAttemptId, answer.ExamQuestionId })
             .IsUnique();

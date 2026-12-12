@@ -514,6 +514,7 @@ public sealed class MediaService : IMediaService
 
         if (await _dbContext.ExamQuestions.AsNoTracking().AnyAsync(
             question => question.ImageMediaId == mediaId
+                && question.ExamVersion.Exam.Status == Models.Exam.ExamStatus.Published
                 && question.ExamVersion.Exam.DeletedAtUtc == null
                 && question.ExamVersion.Exam.Community.IsActive
                 && (question.ExamVersion.Exam.BranchId == null || question.ExamVersion.Exam.Branch!.IsActive),

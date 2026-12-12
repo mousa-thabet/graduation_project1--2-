@@ -13,6 +13,11 @@ public sealed class ExamAttemptResultResponse
     public DateTime ExpiresAtUtc { get; init; }
     public DateTime SubmittedAtUtc { get; init; }
     public int Score { get; init; }
+    public int MaxScore { get; init; }
+    public int? PassingScore { get; init; }
+    public bool? Passed { get; init; }
+    public bool ResultsVisible { get; init; } = true;
+    public bool CorrectAnswersVisible { get; init; } = true;
     public int TotalQuestions { get; init; }
     public decimal Percentage { get; init; }
     public IReadOnlyList<ExamQuestionResultResponse> Questions { get; init; } = [];

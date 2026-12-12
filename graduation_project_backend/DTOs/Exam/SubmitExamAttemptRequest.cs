@@ -13,4 +13,8 @@ public sealed class SubmitExamAnswerItem
     public Guid QuestionId { get; init; }
 
     public Guid? SelectedOptionId { get; init; }
+
+    public IReadOnlyList<Guid>? SelectedOptionIds { get; init; }
+
+    public string? TextAnswer { get; init; }
 }

@@ -7,7 +7,8 @@
     "branches": "Branch requests",
     "reports": "Reports",
     "communities": "Communities",
-    "library": "Study library"
+    "library": "Study library",
+    "exams": "Exams"
   },
   "pendingCount": "{{count}} waiting for a decision",
   "openPlatform": "Open the platform",
@@ -167,5 +168,16 @@
       "broken": "We couldn't read this file. Try another one.",
       "name": "Write the name in Arabic."
     }
+  },
+  "exams": {
+    "title": "Exam management",
+    "text": "Review and manage all instructor exams and monitor student attempts and scores platform-wide.",
+    "tabs": {
+      "exams": "All exams",
+      "attempts": "All attempts"
+    },
+    "searchPlaceholder": "Search by exam title or author...",
+    "emptyExams": "No exams match your current search.",
+    "emptyAttempts": "No student attempts match your current search."
   }
 }

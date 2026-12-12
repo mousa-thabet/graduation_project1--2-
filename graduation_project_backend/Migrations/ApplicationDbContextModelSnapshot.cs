@@ -1145,11 +1145,37 @@ namespace graduation_project_backend.Migrations
                     b.Property<Guid>("CommunityId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CourseId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndsAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("MaxAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("ShowCorrectAnswers")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ShowResultsImmediately")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("StartsAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
@@ -1158,11 +1184,22 @@ namespace graduation_project_backend.Migrations
 
                     b.HasIndex("AuthorId");
 
+                    b.HasIndex("CourseId");
+
                     b.HasIndex("CommunityId", "BranchId");
 
                     b.HasIndex("CommunityId", "CreatedAtUtc");
 
-                    b.ToTable("Exams");
+                    b.HasIndex("Status", "DeletedAtUtc", "CreatedAtUtc");
+
+                    b.ToTable("Exams", t =>
+                        {
+                            t.HasCheckConstraint("CK_Exams_MaxAttempts", "[MaxAttempts] IS NULL OR [MaxAttempts] > 0");
+
+                            t.HasCheckConstraint("CK_Exams_Schedule", "[StartsAtUtc] IS NULL OR [EndsAtUtc] IS NULL OR [EndsAtUtc] > [StartsAtUtc]");
+
+                            t.HasCheckConstraint("CK_Exams_Status", "[Status] IN ('Draft', 'Published')");
+                        });
                 });
 
             modelBuilder.Entity("graduation_project_backend.Models.Exam.ExamAnswer", b =>
@@ -1173,6 +1210,9 @@ namespace graduation_project_backend.Migrations
 
                     b.Property<DateTime>("AnsweredAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("EarnedPoints")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("ExamAttemptId")
                         .HasColumnType("uniqueidentifier");
@@ -1189,6 +1229,14 @@ namespace graduation_project_backend.Migrations
                     b.Property<Guid?>("SelectedOptionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("SelectedOptionIdsJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("TextAnswer")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExamAttemptId", "ExamQuestionId")
@@ -1200,7 +1248,10 @@ namespace graduation_project_backend.Migrations
 
                     b.HasIndex("ExamVersionId", "ExamQuestionId");
 
-                    b.ToTable("ExamAnswers");
+                    b.ToTable("ExamAnswers", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExamAnswers_EarnedPoints", "[EarnedPoints] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("graduation_project_backend.Models.Exam.ExamAttempt", b =>
@@ -1214,6 +1265,12 @@ namespace graduation_project_backend.Migrations
 
                     b.Property<Guid>("ExamVersionId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("MaxScore")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PassingScore")
+                        .HasColumnType("int");
 
                     b.Property<int?>("Score")
                         .HasColumnType("int");
@@ -1240,7 +1297,9 @@ namespace graduation_project_backend.Migrations
 
                     b.ToTable("ExamAttempts", t =>
                         {
-                            t.HasCheckConstraint("CK_ExamAttempts_Score", "[Score] IS NULL OR ([Score] >= 0 AND [Score] <= [TotalQuestions])");
+                            t.HasCheckConstraint("CK_ExamAttempts_MaxScore", "[MaxScore] > 0");
+
+                            t.HasCheckConstraint("CK_ExamAttempts_Score", "[Score] IS NULL OR ([Score] >= 0 AND [Score] <= [MaxScore])");
 
                             t.HasCheckConstraint("CK_ExamAttempts_TotalQuestions", "[TotalQuestions] > 0");
                         });
@@ -1250,6 +1309,10 @@ namespace graduation_project_backend.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AcceptedAnswersJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("Code")
                         .HasMaxLength(12000)
@@ -1271,6 +1334,12 @@ namespace graduation_project_backend.Migrations
                     b.Property<Guid?>("ImageMediaId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsCaseSensitive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
+
                     b.Property<string>("TableJson")
                         .HasMaxLength(12000)
                         .HasColumnType("nvarchar(max)");
@@ -1280,6 +1349,11 @@ namespace graduation_project_backend.Migrations
                         .HasMaxLength(600)
                         .HasColumnType("nvarchar(600)");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExamVersionId", "DisplayOrder")
@@ -1287,7 +1361,12 @@ namespace graduation_project_backend.Migrations
 
                     b.HasIndex("Id", "CorrectOptionId");
 
-                    b.ToTable("ExamQuestions");
+                    b.ToTable("ExamQuestions", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExamQuestions_Points", "[Points] > 0");
+
+                            t.HasCheckConstraint("CK_ExamQuestions_Type", "[Type] IN ('MultipleChoice', 'MultipleSelect', 'TrueFalse', 'ShortAnswer')");
+                        });
                 });
 
             modelBuilder.Entity("graduation_project_backend.Models.Exam.ExamQuestionOption", b =>
@@ -1301,6 +1380,9 @@ namespace graduation_project_backend.Migrations
 
                     b.Property<Guid>("ExamQuestionId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Text")
                         .IsRequired()
@@ -1335,10 +1417,16 @@ namespace graduation_project_backend.Migrations
                     b.Property<Guid>("ExamId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("PassingScore")
+                        .HasColumnType("int");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("TotalPoints")
+                        .HasColumnType("int");
 
                     b.Property<int>("VersionNumber")
                         .HasColumnType("int");
@@ -1350,7 +1438,11 @@ namespace graduation_project_backend.Migrations
 
                     b.ToTable("ExamVersions", t =>
                         {
-                            t.HasCheckConstraint("CK_ExamVersions_DurationMinutes", "[DurationMinutes] IN (3, 5, 10, 15, 20, 30, 45, 60, 90, 120)");
+                            t.HasCheckConstraint("CK_ExamVersions_DurationMinutes", "[DurationMinutes] >= 1 AND [DurationMinutes] <= 300");
+
+                            t.HasCheckConstraint("CK_ExamVersions_PassingScore", "[PassingScore] IS NULL OR [PassingScore] >= 0");
+
+                            t.HasCheckConstraint("CK_ExamVersions_TotalPoints", "[TotalPoints] >= 0");
 
                             t.HasCheckConstraint("CK_ExamVersions_VersionNumber", "[VersionNumber] > 0");
                         });
@@ -2780,6 +2872,11 @@ namespace graduation_project_backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("graduation_project_backend.Models.Course.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("graduation_project_backend.Models.Community.Branch", "Branch")
                         .WithMany()
                         .HasForeignKey("CommunityId", "BranchId")
@@ -2791,6 +2888,8 @@ namespace graduation_project_backend.Migrations
                     b.Navigation("Branch");
 
                     b.Navigation("Community");
+
+                    b.Navigation("Course");
                 });
 
             modelBuilder.Entity("graduation_project_backend.Models.Exam.ExamAnswer", b =>
