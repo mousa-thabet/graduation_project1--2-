@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using graduation_project_backend.DTOs.Auth;
+using graduation_project_backend.DTOs.Media;
 using graduation_project_backend.Tests.Helpers;
 using Microsoft.AspNetCore.Hosting;
 
@@ -91,5 +92,71 @@ public sealed class CorsAndProxyTests
         // /health endpoint responds 200 OK
         var healthRes = await client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, healthRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task DockerNginxProxyScenario_SupportsLoginJwtExamsAndMediaWithoutRedirect()
+    {
+        using var baseFactory = new TestWebApplicationFactory();
+        using var factory = baseFactory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000");
+            builder.UseSetting("HttpsRedirection:Enabled", "false");
+        });
+
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        // Simulate Nginx -> backend:8080 forwarded headers from http://localhost:3000
+        client.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
+        client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "http");
+        client.DefaultRequestHeaders.Add("X-Forwarded-Host", "localhost:3000");
+
+        var registerRes = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest
+        {
+            Username = "docker_student",
+            Email = "docker_student@example.com",
+            Password = "Password123",
+            ConfirmPassword = "Password123",
+            Terms = true
+        });
+        Assert.Equal(HttpStatusCode.Created, registerRes.StatusCode);
+
+        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest
+        {
+            Account = "docker_student",
+            Password = "Password123"
+        });
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+        var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(auth);
+        Assert.False(string.IsNullOrWhiteSpace(auth.Token));
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+
+        var meRes = await client.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.OK, meRes.StatusCode);
+
+        var examsRes = await client.GetAsync("/api/exams");
+        Assert.Equal(HttpStatusCode.OK, examsRes.StatusCode);
+
+        // Minimal 1x1 PNG bytes for media upload & retrieval through proxy
+        var pngBytes = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII=");
+        using var form = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent(pngBytes);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "File", "avatar.png");
+        form.Add(new StringContent("Avatar"), "Purpose");
+
+        var uploadRes = await client.PostAsync("/api/media/upload", form);
+        Assert.Equal(HttpStatusCode.Created, uploadRes.StatusCode);
+        var uploaded = await uploadRes.Content.ReadFromJsonAsync<MediaFileResponse>();
+        Assert.NotNull(uploaded);
+
+        var mediaContentRes = await client.GetAsync($"/api/media/{uploaded.Id}/content");
+        Assert.Equal(HttpStatusCode.OK, mediaContentRes.StatusCode);
     }
 }

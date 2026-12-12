@@ -3,8 +3,8 @@ services:
     build:
       context: ./graduation_project_backend
       dockerfile: Dockerfile
-    ports:
-      - "${BACKEND_PORT:-5190}:8080"
+    expose:
+      - "8080"
     environment:
       ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
       ASPNETCORE_URLS: "http://+:8080"
@@ -20,6 +20,12 @@ services:
       MediaStorage__ApiSecret: "${CLOUDINARY_API_SECRET:-}"
       Identity__SeedRoles: "${IDENTITY_SEED_ROLES:-true}"
       Identity__BootstrapAdminUserId: "${BOOTSTRAP_ADMIN_USER_ID:-}"
+    healthcheck:
+      test: ["CMD", "dotnet", "graduation_project_backend.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
 
   frontend:
@@ -34,5 +40,6 @@ services:
       BACKEND_INTERNAL_URL: "${BACKEND_INTERNAL_URL:-http://backend:8080}"
       AREATK_API_BASE_URL: "${FRONTEND_API_BASE_URL:-/}"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
