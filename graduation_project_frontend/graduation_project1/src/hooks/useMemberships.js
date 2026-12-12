@@ -19,6 +19,7 @@ import {
   mapMembershipCommunityDto,
 } from "../api/communities.js";
 import { extractCommunityError } from "../api/communityErrors.js";
+import { runAbortableEffect } from "../utils/abortableEffect.js";
 
 const ONBOARDED_KEY_PREFIX = "areatk-community-onboarded:";
 
@@ -667,9 +668,7 @@ export function useCommunityMembers({ communityId, branchId, pageSize = 20, enab
   );
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchPage(1, { append: false, signal: controller.signal });
-    return () => controller.abort();
+    return runAbortableEffect((signal) => fetchPage(1, { append: false, signal }));
   }, [fetchPage]);
 
   const loadMore = useCallback(() => {

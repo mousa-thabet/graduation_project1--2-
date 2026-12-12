@@ -6,9 +6,54 @@ export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = typeof handler === "function" ? handler : null;
 }
 
+function upgradeInsecureApiUrlIfNeeded(url) {
+  if (typeof window === "undefined" || window.location?.protocol !== "https:") {
+    return url;
+  }
+
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+    if (parsed.protocol === "http:" && !isLoopback) {
+      parsed.protocol = "https:";
+      return parsed.toString().replace(/\/+$/, "");
+    }
+  } catch {
+    // Keep non-URL values unchanged
+  }
+
+  return url;
+}
+
+function readRawApiBaseUrl() {
+  const runtimeRaw =
+    typeof window !== "undefined" && typeof window.__AREATK_CONFIG__?.apiBaseUrl === "string"
+      ? window.__AREATK_CONFIG__.apiBaseUrl.trim()
+      : "";
+  if (runtimeRaw) return runtimeRaw;
+  return String(import.meta.env?.VITE_API_BASE_URL ?? "").trim();
+}
+
+function resolveApiBaseConfig(rawInput) {
+  const raw = rawInput === undefined ? readRawApiBaseUrl() : String(rawInput ?? "").trim();
+  if (!raw) {
+    return { baseUrl: "", isConfigured: false };
+  }
+
+  if (raw === "/") {
+    return { baseUrl: "", isConfigured: true };
+  }
+
+  const trimmed = raw.replace(/\/+$/, "");
+  return {
+    baseUrl: upgradeInsecureApiUrlIfNeeded(trimmed),
+    isConfigured: Boolean(trimmed),
+  };
+}
+
 export function getApiBaseUrl() {
-  const raw = import.meta.env.VITE_API_BASE_URL ?? "";
-  return String(raw).trim().replace(/\/+$/, "");
+  return resolveApiBaseConfig().baseUrl;
 }
 
 export class ApiError extends Error {
@@ -87,12 +132,12 @@ export async function apiRequest(
     token,
     headers = {},
     signal,
-    baseUrl = getApiBaseUrl(),
+    baseUrl,
     skipUnauthorizedHandler = false,
   } = {},
 ) {
-  const cleanBase = String(baseUrl ?? "").trim().replace(/\/+$/, "");
-  if (!cleanBase) {
+  const resolvedBase = resolveApiBaseConfig(baseUrl);
+  if (!resolvedBase.isConfigured) {
     throw new ApiError({
       status: 0,
       code: "missingBaseUrl",
@@ -101,7 +146,7 @@ export async function apiRequest(
   }
 
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const url = `${cleanBase}${normalizedPath}`;
+  const url = `${resolvedBase.baseUrl}${normalizedPath}`;
 
   const requestHeaders = { ...headers };
   if (token) {
@@ -134,10 +179,11 @@ export async function apiRequest(
   } catch (err) {
     if (timeoutId) clearTimeout(timeoutId);
     const isAbort = err?.name === "AbortError";
+    const isCallerAbort = Boolean(signal?.aborted);
     throw new ApiError({
       status: 0,
-      code: isAbort ? "timeout" : "networkError",
-      message: isAbort ? "Request timed out." : "Network request failed.",
+      code: isCallerAbort ? "aborted" : isAbort ? "timeout" : "networkError",
+      message: isCallerAbort ? "Request aborted." : isAbort ? "Request timed out." : "Network request failed.",
     });
   }
 

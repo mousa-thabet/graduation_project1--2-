@@ -11,6 +11,7 @@ import {
 import { extractCommunityError } from "../api/communityErrors.js";
 import { getPostsRequest } from "../api/posts.js";
 import { extractPostError } from "../api/postErrors.js";
+import { runAbortableEffect } from "../utils/abortableEffect.js";
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -327,24 +328,23 @@ export function useAuthorPosts(authorId, section) {
       return undefined;
     }
 
-    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
 
-    getPostsRequest({ authorId, section, page: 1, pageSize: 50 }, { token, signal: controller.signal })
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        setItems(Array.isArray(res?.items) ? res.items : []);
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setItems([]);
-        setError(extractPostError(err));
-        setIsLoading(false);
-      });
-
-    return () => controller.abort();
+    return runAbortableEffect(
+      (signal) => getPostsRequest({ authorId, section, page: 1, pageSize: 50 }, { token, signal }),
+      {
+        onSuccess(res) {
+          setItems(Array.isArray(res?.items) ? res.items : []);
+          setIsLoading(false);
+        },
+        onError(err) {
+          setItems([]);
+          setError(extractPostError(err));
+          setIsLoading(false);
+        },
+      },
+    );
   }, [authorId, section, token]);
 
   return { items, isLoading, error };

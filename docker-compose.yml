@@ -1,0 +1,38 @@
+services:
+  backend:
+    build:
+      context: ./graduation_project_backend
+      dockerfile: Dockerfile
+    ports:
+      - "${BACKEND_PORT:-5190}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
+      ASPNETCORE_URLS: "http://+:8080"
+      HttpsRedirection__Enabled: "${HTTPS_REDIRECTION_ENABLED:-false}"
+      ConnectionStrings__DefaultConnection: "${DB_CONNECTION_STRING:?Set DB_CONNECTION_STRING in .env.docker}"
+      Jwt__Key: "${JWT_KEY:?Set JWT_KEY (32+ bytes) in .env.docker}"
+      Jwt__Issuer: "${JWT_ISSUER:-AreaTk.Api}"
+      Jwt__Audience: "${JWT_AUDIENCE:-AreaTk.Client}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+      MediaStorage__Provider: "${MEDIA_PROVIDER:-Cloudinary}"
+      MediaStorage__CloudName: "${CLOUDINARY_CLOUD_NAME:-}"
+      MediaStorage__ApiKey: "${CLOUDINARY_API_KEY:-}"
+      MediaStorage__ApiSecret: "${CLOUDINARY_API_SECRET:-}"
+      Identity__SeedRoles: "${IDENTITY_SEED_ROLES:-true}"
+      Identity__BootstrapAdminUserId: "${BOOTSTRAP_ADMIN_USER_ID:-}"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./graduation_project_frontend/graduation_project1
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: "${FRONTEND_API_BASE_URL:-/}"
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    environment:
+      BACKEND_INTERNAL_URL: "${BACKEND_INTERNAL_URL:-http://backend:8080}"
+      AREATK_API_BASE_URL: "${FRONTEND_API_BASE_URL:-/}"
+    depends_on:
+      - backend
+    restart: unless-stopped

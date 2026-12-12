@@ -3,6 +3,7 @@ import { ApiError } from "../api/client.js";
 import { isGuid } from "../api/media.js";
 import { extractProfileError } from "../api/profileErrors.js";
 import { getPublicUserProfileRequest } from "../api/users.js";
+import { runAbortableEffect } from "../utils/abortableEffect.js";
 import { useAuth } from "./useAuth.js";
 
 /**
@@ -27,7 +28,6 @@ export function usePublicProfile(userId, { enabled = true } = {}) {
       return undefined;
     }
 
-    const controller = new AbortController();
     setState({
       userId,
       data: null,
@@ -36,41 +36,39 @@ export function usePublicProfile(userId, { enabled = true } = {}) {
       error: null,
     });
 
-    getPublicUserProfileRequest(userId, token, { signal: controller.signal })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setState({
-          userId,
-          data,
-          isLoading: false,
-          isNotFound: false,
-          error: null,
-        });
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        if (err instanceof ApiError && err.status === 404) {
+    return runAbortableEffect(
+      (signal) => getPublicUserProfileRequest(userId, token, { signal }),
+      {
+        onSuccess(data) {
+          setState({
+            userId,
+            data,
+            isLoading: false,
+            isNotFound: false,
+            error: null,
+          });
+        },
+        onError(err) {
+          if (err instanceof ApiError && err.status === 404) {
+            setState({
+              userId,
+              data: null,
+              isLoading: false,
+              isNotFound: true,
+              error: null,
+            });
+            return;
+          }
           setState({
             userId,
             data: null,
             isLoading: false,
-            isNotFound: true,
-            error: null,
+            isNotFound: false,
+            error: extractProfileError(err),
           });
-          return;
-        }
-        setState({
-          userId,
-          data: null,
-          isLoading: false,
-          isNotFound: false,
-          error: extractProfileError(err),
-        });
-      });
-
-    return () => {
-      controller.abort();
-    };
+        },
+      },
+    );
   }, [enabled, userId, validGuid, token, reloadTick]);
 
   const reload = useCallback(() => {

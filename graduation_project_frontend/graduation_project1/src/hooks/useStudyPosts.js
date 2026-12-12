@@ -24,6 +24,7 @@ import {
   updatePostRequest,
   votePollRequest,
 } from "../api/posts.js";
+import { runAbortableEffect } from "../utils/abortableEffect.js";
 import { useAuth } from "./useAuth.js";
 
 const HASHTAG_RE = /(?:^|\s)#([\p{L}\p{N}_-]{1,100})/gu;
@@ -218,45 +219,6 @@ function mergeUniqueById(existing, incoming, { prepend = false } = {}) {
   }
 
   return order.map((id) => byId.get(id));
-}
-
-function runAbortableEffect(startRequest, { onSuccess, onError } = {}) {
-  const controller = new AbortController();
-  let isCancelled = false;
-  let hasStarted = false;
-
-  queueMicrotask(() => {
-    if (isCancelled) return;
-    hasStarted = true;
-
-    let requestPromise;
-    try {
-      requestPromise = Promise.resolve(startRequest(controller.signal));
-    } catch (err) {
-      if (!isCancelled && !controller.signal.aborted) {
-        onError?.(err);
-      }
-      return;
-    }
-
-    requestPromise.then(
-      (res) => {
-        if (isCancelled || controller.signal.aborted) return;
-        onSuccess?.(res);
-      },
-      (err) => {
-        if (isCancelled || controller.signal.aborted) return;
-        onError?.(err);
-      },
-    );
-  });
-
-  return () => {
-    isCancelled = true;
-    if (hasStarted && !controller.signal.aborted) {
-      controller.abort();
-    }
-  };
 }
 
 /**

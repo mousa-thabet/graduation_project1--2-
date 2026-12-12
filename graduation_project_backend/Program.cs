@@ -6,6 +6,7 @@ using graduation_project_backend.Services.Email;
 using graduation_project_backend.Services.Interfaces;
 using graduation_project_backend.Services.Media;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -194,13 +195,18 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 
-var corsAllowedOrigins = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
-    .Get<string[]>()
-    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
-    .Select(origin => origin.Trim().TrimEnd('/'))
-    .Distinct(StringComparer.OrdinalIgnoreCase)
-    .ToArray() ?? [];
+var corsAllowedOrigins = ParseAllowedOrigins(builder.Configuration);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto |
+        ForwardedHeaders.XForwardedHost;
+    options.ForwardLimit = 2;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddCors(options =>
 {
@@ -210,7 +216,8 @@ builder.Services.AddCors(options =>
         {
             policy.WithOrigins(corsAllowedOrigins)
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .SetPreflightMaxAge(TimeSpan.FromHours(1));
         }
     });
 });
@@ -268,6 +275,24 @@ if (builder.Configuration.GetValue<bool>("Identity:SeedRoles"))
 }
 
 // HTTP pipeline
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+    {
+        // Client closed/aborted the HTTP request: keep CancellationToken active for EF Core/IO,
+        // avoid surfacing expected client disconnects as unhandled 500 server errors.
+        app.Logger.LogDebug("Request {Method} {Path} was canceled by client.", context.Request.Method, context.Request.Path);
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = 499;
+        }
+    }
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -275,17 +300,64 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+app.UseForwardedHeaders();
 
 if (corsAllowedOrigins.Length > 0)
 {
     app.UseCors("FrontendCors");
 }
 
+var httpsRedirectionEnabled = builder.Configuration.GetValue("HttpsRedirection:Enabled", true);
+var hasHttpsEndpointOrPort =
+    !string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_HTTPS_PORT"]) ||
+    !string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORTS"]) ||
+    (builder.Configuration["ASPNETCORE_URLS"]?.Contains("https://", StringComparison.OrdinalIgnoreCase) ?? false);
+
+if (httpsRedirectionEnabled && hasHttpsEndpointOrPort)
+{
+    // Never redirect CORS preflight OPTIONS requests; browsers block redirects on preflight.
+    app.UseWhen(
+        context => !HttpMethods.IsOptions(context.Request.Method),
+        branch => branch.UseHttpsRedirection());
+}
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapControllers();
 
 app.Run();
+
+static string[] ParseAllowedOrigins(IConfiguration configuration)
+{
+    var sectionOrigins = configuration
+        .GetSection("Cors:AllowedOrigins")
+        .Get<string[]>() ?? [];
+
+    var rawValues = new List<string>(sectionOrigins);
+
+    var flatConfig = configuration["Cors:AllowedOrigins"];
+    if (!string.IsNullOrWhiteSpace(flatConfig))
+    {
+        rawValues.Add(flatConfig);
+    }
+
+    var envValue = configuration["CORS_ALLOWED_ORIGINS"];
+    if (!string.IsNullOrWhiteSpace(envValue))
+    {
+        rawValues.Add(envValue);
+    }
+
+    return rawValues
+        .SelectMany(value => value.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Select(origin => origin.Trim().TrimEnd('/'))
+        .Where(origin =>
+            !string.IsNullOrWhiteSpace(origin) &&
+            origin != "*" &&
+            Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+}

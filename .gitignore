@@ -22,6 +22,7 @@ CopilotIndices/
 .env
 .env.*
 !.env.example
+!.env.docker.example
 *.pfx
 *.pem
 *.key

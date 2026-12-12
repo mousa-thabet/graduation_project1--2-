@@ -300,11 +300,12 @@ function Profile() {
   const { handle } = useParams();
   const { profile, session } = useOutletContext();
 
+  const normalizedHandle = handle?.trim().toLowerCase() ?? "";
   const isMe =
     !handle ||
-    handle === profile.me.handle ||
-    (profile.me.id && handle === profile.me.id) ||
-    handle === CURRENT_USER.handle;
+    (profile.me.handle && normalizedHandle === profile.me.handle.toLowerCase()) ||
+    (profile.me.id && normalizedHandle === String(profile.me.id).toLowerCase()) ||
+    normalizedHandle === CURRENT_USER.handle.toLowerCase();
 
   const publicProfile = usePublicProfile(handle, { enabled: !isMe });
 
