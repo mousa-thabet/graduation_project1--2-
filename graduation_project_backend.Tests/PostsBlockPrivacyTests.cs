@@ -32,7 +32,7 @@ public sealed class PostsBlockPrivacyTests
         await db.SaveChangesAsync();
 
         var socialService = new SocialService(db);
-        var postService = new PostService(db);
+        var postService = new PostService(db, new FakeContentModerationService());
 
         await socialService.BlockUserAsync(alice.Id, bob.Id);
 

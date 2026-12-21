@@ -5,6 +5,7 @@ using graduation_project_backend.Services;
 using graduation_project_backend.Services.Email;
 using graduation_project_backend.Services.Interfaces;
 using graduation_project_backend.Services.Media;
+using graduation_project_backend.Services.Moderation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -104,7 +105,11 @@ builder.Services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher
 builder.Services
     .AddOptions<MediaStorageOptions>()
     .Bind(builder.Configuration.GetSection(MediaStorageOptions.SectionName));
+builder.Services
+    .AddOptions<OpenAiModerationOptions>()
+    .Bind(builder.Configuration.GetSection(OpenAiModerationOptions.SectionName));
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient<IContentModerationService, OpenAiModerationService>();
 
 builder.Services.AddSingleton<IMediaStorage>(serviceProvider =>
 {

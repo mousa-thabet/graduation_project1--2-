@@ -18,7 +18,7 @@ public sealed class PostsAndCommentsPermissionsTests
         db.Users.AddRange(author, other);
         await db.SaveChangesAsync();
 
-        var postService = new PostService(db);
+        var postService = new PostService(db, new FakeContentModerationService());
 
         var createdPost = await postService.CreatePostAsync(author.Id, new CreatePostRequest
         {

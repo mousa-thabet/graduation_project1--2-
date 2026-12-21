@@ -43,7 +43,7 @@ public sealed class NotificationsIntegrationTests
         await db.SaveChangesAsync();
 
         var socialService = new SocialService(db);
-        var postService = new PostService(db);
+        var postService = new PostService(db, new FakeContentModerationService());
         var pollService = new PollService(db);
         var notificationService = new NotificationService(db);
 

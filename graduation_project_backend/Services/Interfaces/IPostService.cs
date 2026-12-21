@@ -104,7 +104,9 @@ public enum CommentMutationStatus
     NotFound,
     Forbidden,
     InvalidInput,
-    ParentCommentNotFound
+    ParentCommentNotFound,
+    ContentRejected,
+    ModerationUnavailable
 }
 
 public sealed record CommentMutationResult(

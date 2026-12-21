@@ -346,6 +346,7 @@ public sealed class PostsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<CommentResponse>> AddComment(
         string postId,
         CreateCommentRequest request,
@@ -367,6 +368,18 @@ public sealed class PostsController : ControllerBase
             CommentMutationStatus.Succeeded => StatusCode(StatusCodes.Status201Created, result.Comment),
             CommentMutationStatus.NotFound => NotFound(new { message = result.ErrorMessage ?? "Post not found." }),
             CommentMutationStatus.ParentCommentNotFound => NotFound(new { message = result.ErrorMessage ?? "Parent comment not found." }),
+            CommentMutationStatus.ContentRejected => BadRequest(new
+            {
+                code = "contentRejected",
+                message = result.ErrorMessage ?? "This comment was rejected because it contains offensive or inappropriate content."
+            }),
+            CommentMutationStatus.ModerationUnavailable => StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new
+                {
+                    code = "moderationUnavailable",
+                    message = result.ErrorMessage ?? "Unable to verify your comment right now. Please try again later."
+                }),
             _ => BadRequest(new { message = result.ErrorMessage ?? "Unable to create comment." })
         };
     }

@@ -65,6 +65,22 @@ export function extractPostError(err) {
     };
   }
 
+  if (err.data?.code === "contentRejected") {
+    return {
+      status: err.status || 400,
+      code: "contentRejected",
+      formError: "studyApp.postsErrors.commentRejected",
+    };
+  }
+
+  if (err.data?.code === "moderationUnavailable") {
+    return {
+      status: err.status || 503,
+      code: "moderationUnavailable",
+      formError: "studyApp.postsErrors.moderationUnavailable",
+    };
+  }
+
   if (err.status === 503 || err.status >= 500) {
     return {
       status: err.status,

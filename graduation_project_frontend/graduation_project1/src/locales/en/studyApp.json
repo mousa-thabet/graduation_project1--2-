@@ -620,6 +620,8 @@
     "forbidden": "You do not have permission to perform this action.",
     "notFound": "Item was not found or has been deleted.",
     "alreadyVoted": "You have already voted in this poll.",
+    "commentRejected": "Your comment was rejected because it contains offensive or inappropriate content.",
+    "moderationUnavailable": "Unable to verify your comment right now. Please try again later.",
     "serviceUnavailable": "Service is currently unavailable. Please try again later."
   },
   "soon": {

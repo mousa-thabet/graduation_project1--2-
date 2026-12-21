@@ -121,7 +121,7 @@ public sealed class FollowAndFeedTests
 
         var followService = new FollowService(db);
         var socialService = new SocialService(db);
-        var postService = new PostService(db);
+        var postService = new PostService(db, new FakeContentModerationService());
 
         await followService.FollowUserAsync(alice.Id, bob.Id);
         await followService.FollowUserAsync(alice.Id, blockedUser.Id);

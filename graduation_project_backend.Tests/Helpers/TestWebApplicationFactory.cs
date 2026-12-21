@@ -1,5 +1,6 @@
 using System.Text.Json;
 using graduation_project_backend.Data;
+using graduation_project_backend.Services.Interfaces;
 using graduation_project_backend.Services.Media;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -54,10 +55,12 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             services.RemoveAll<DbContextOptions>();
             services.RemoveAll<IMediaStorage>();
+            services.RemoveAll<IContentModerationService>();
 
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlite(_connection));
             services.AddSingleton<IMediaStorage, FakeMediaStorage>();
+            services.AddSingleton<IContentModerationService, FakeContentModerationService>();
 
             using var provider = services.BuildServiceProvider();
             using var scope = provider.CreateScope();

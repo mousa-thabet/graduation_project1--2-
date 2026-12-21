@@ -51,7 +51,7 @@ public sealed class RequestCancellationTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
-        var postService = new PostService(db);
+        var postService = new PostService(db, new FakeContentModerationService());
         var profileService = new UserProfileService(db);
 
         using var cts = new CancellationTokenSource();

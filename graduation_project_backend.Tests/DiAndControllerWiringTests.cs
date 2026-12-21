@@ -59,6 +59,7 @@ public sealed class DiAndControllerWiringTests
         services.AddSingleton<IEmailSender, UnavailableEmailSender>();
         services.AddSingleton<IPasswordHasher<PasswordResetCode>, PasswordHasher<PasswordResetCode>>();
         services.AddSingleton<IMediaStorage, FakeMediaStorage>();
+        services.AddSingleton<IContentModerationService, FakeContentModerationService>();
 
         var controllerTypes = typeof(AuthController).Assembly
             .GetTypes()

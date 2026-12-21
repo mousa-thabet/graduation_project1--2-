@@ -26,6 +26,7 @@ public sealed class CommentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<CommentResponse>> UpdateComment(
         string commentId,
         UpdateCommentRequest request,
@@ -49,6 +50,18 @@ public sealed class CommentsController : ControllerBase
             CommentMutationStatus.Forbidden => StatusCode(
                 StatusCodes.Status403Forbidden,
                 new { message = result.ErrorMessage ?? "You can only edit your own comments." }),
+            CommentMutationStatus.ContentRejected => BadRequest(new
+            {
+                code = "contentRejected",
+                message = result.ErrorMessage ?? "This comment was rejected because it contains offensive or inappropriate content."
+            }),
+            CommentMutationStatus.ModerationUnavailable => StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new
+                {
+                    code = "moderationUnavailable",
+                    message = result.ErrorMessage ?? "Unable to verify your comment right now. Please try again later."
+                }),
             _ => BadRequest(new { message = result.ErrorMessage ?? "Unable to update comment." })
         };
     }

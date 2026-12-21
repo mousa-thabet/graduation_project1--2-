@@ -15,6 +15,7 @@ public sealed class PostService : IPostService
     private const int MaxTagLength = 100;
 
     private readonly ApplicationDbContext _dbContext;
+    private readonly IContentModerationService _contentModerationService;
 
     private static readonly Expression<Func<Post, bool>> VisiblePostFilter =
         post => post.DeletedAtUtc == null
@@ -85,9 +86,12 @@ public sealed class PostService : IPostService
             UpdatedAtUtc = comment.UpdatedAtUtc
         };
 
-    public PostService(ApplicationDbContext dbContext)
+    public PostService(
+        ApplicationDbContext dbContext,
+        IContentModerationService contentModerationService)
     {
         _dbContext = dbContext;
+        _contentModerationService = contentModerationService;
     }
 
     public async Task<PagedResponse<PostResponse>> GetPostsAsync(
@@ -665,6 +669,12 @@ public sealed class PostService : IPostService
             parentCommentAuthorId = parentComment.AuthorId;
         }
 
+        var moderationCheck = await CheckCommentModerationAsync(trimmedText, cancellationToken);
+        if (moderationCheck is not null)
+        {
+            return moderationCheck;
+        }
+
         var comment = new Comment
         {
             Id = Guid.NewGuid(),
@@ -743,6 +753,12 @@ public sealed class PostService : IPostService
                 "Comment text must be between 1 and 200 characters.");
         }
 
+        var moderationCheck = await CheckCommentModerationAsync(trimmedText, cancellationToken);
+        if (moderationCheck is not null)
+        {
+            return moderationCheck;
+        }
+
         comment.Text = trimmedText;
         comment.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -781,6 +797,29 @@ public sealed class PostService : IPostService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return ContentDeleteStatus.Succeeded;
+    }
+
+    private async Task<CommentMutationResult?> CheckCommentModerationAsync(
+        string text,
+        CancellationToken cancellationToken)
+    {
+        var moderationResult = await _contentModerationService.ModerateAsync(text, cancellationToken);
+        return moderationResult.Decision switch
+        {
+            ModerationDecision.Allowed => null,
+            ModerationDecision.Flagged => new CommentMutationResult(
+                CommentMutationStatus.ContentRejected,
+                null,
+                "This comment was rejected because it contains offensive or inappropriate content."),
+            ModerationDecision.Unavailable => new CommentMutationResult(
+                CommentMutationStatus.ModerationUnavailable,
+                null,
+                "Unable to verify your comment right now. Please try again later."),
+            _ => new CommentMutationResult(
+                CommentMutationStatus.ModerationUnavailable,
+                null,
+                "Unable to verify your comment right now. Please try again later.")
+        };
     }
 
     private IQueryable<Post> ApplyVisiblePostAccessFilter(
