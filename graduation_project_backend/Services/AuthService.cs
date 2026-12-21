@@ -21,7 +21,7 @@ public sealed class AuthService : IAuthService
     private const int ResetCodeLength = 6;
     private const int MaxResetAttempts = 5;
     private const int ResetCodeLifetimeMinutes = 15;
-    private const int AccessTokenLifetimeMinutes = 15;
+    private const int AccessTokenLifetimeMinutes = 60;
 
     private readonly ApplicationDbContext _dbContext;
     private readonly IEmailSender _emailSender;

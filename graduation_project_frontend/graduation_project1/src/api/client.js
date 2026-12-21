@@ -134,6 +134,7 @@ export async function apiRequest(
     signal,
     baseUrl,
     skipUnauthorizedHandler = false,
+    timeoutMs = DEFAULT_API_TIMEOUT_MS,
   } = {},
 ) {
   const resolvedBase = resolveApiBaseConfig(baseUrl);
@@ -163,9 +164,13 @@ export async function apiRequest(
     }
   }
 
+  const resolvedTimeoutMs =
+    typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? timeoutMs
+      : DEFAULT_API_TIMEOUT_MS;
   const controller = !signal ? new AbortController() : null;
   const timeoutId = controller
-    ? setTimeout(() => controller.abort(), DEFAULT_API_TIMEOUT_MS)
+    ? setTimeout(() => controller.abort(), resolvedTimeoutMs)
     : null;
 
   let response;

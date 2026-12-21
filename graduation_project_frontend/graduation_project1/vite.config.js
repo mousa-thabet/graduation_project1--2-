@@ -12,7 +12,9 @@ export default defineConfig({
           '/api': {
             target: proxyTarget,
             changeOrigin: true,
-            secure: false,
+            secure: true,
+            timeout: 120000,
+            proxyTimeout: 120000,
           },
         },
       }

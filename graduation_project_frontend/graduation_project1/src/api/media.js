@@ -18,6 +18,7 @@ export const ALLOWED_IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp
 
 // Backend allows up to 10 MB; frontend form validation keeps <= 5 MB per UI limit.
 export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MEDIA_UPLOAD_TIMEOUT_MS = 120000;
 
 export function isGuid(value) {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
@@ -101,6 +102,7 @@ export function uploadMediaRequest(
     token,
     signal,
     baseUrl,
+    timeoutMs: MEDIA_UPLOAD_TIMEOUT_MS,
   });
 }
 
