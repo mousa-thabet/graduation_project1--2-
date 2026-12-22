@@ -230,6 +230,9 @@ public sealed class PostsController : ControllerBase
             PostMutationStatus.Succeeded => StatusCode(StatusCodes.Status201Created, result.Post),
             PostMutationStatus.CommunityNotFound => NotFound(new { message = result.ErrorMessage ?? "Community not found." }),
             PostMutationStatus.BranchNotFound => NotFound(new { message = result.ErrorMessage ?? "Branch not found." }),
+            PostMutationStatus.Forbidden => StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = result.ErrorMessage ?? "You do not have permission to attach one or more media files." }),
             _ => BadRequest(new { message = result.ErrorMessage ?? "Unable to create post." })
         };
     }

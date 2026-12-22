@@ -19,6 +19,8 @@ public sealed class CreatePostRequest
 
     public IReadOnlyList<string>? Tags { get; init; }
 
+    public IReadOnlyList<Guid>? MediaIds { get; init; }
+
     [Range(1, 1440)]
     public int? AchievementMinutes { get; init; }
 

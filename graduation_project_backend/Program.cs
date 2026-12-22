@@ -6,6 +6,7 @@ using graduation_project_backend.Services.Email;
 using graduation_project_backend.Services.Interfaces;
 using graduation_project_backend.Services.Media;
 using graduation_project_backend.Services.Moderation;
+using graduation_project_backend.Services.Seeding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -108,6 +109,9 @@ builder.Services
 builder.Services
     .AddOptions<OpenAiModerationOptions>()
     .Bind(builder.Configuration.GetSection(OpenAiModerationOptions.SectionName));
+builder.Services
+    .AddOptions<DemoDataOptions>()
+    .Bind(builder.Configuration.GetSection(DemoDataOptions.SectionName));
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient<IContentModerationService, OpenAiModerationService>();
 
@@ -274,6 +278,218 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+var envArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
+var argsMatch = DemoDataSeeder.ShouldRunSeedDemo(args);
+var envArgsMatch = DemoDataSeeder.ShouldRunSeedDemo(envArgs);
+var safeArgsSummary = string.Join(", ", args.Select(a => a.StartsWith("--", StringComparison.Ordinal) ? a : "<redacted>"));
+var safeEnvArgsSummary = string.Join(", ", envArgs.Select(a => a.StartsWith("--", StringComparison.Ordinal) ? a : "<redacted>"));
+var executingAssemblyPath = typeof(DemoDataSeeder).Assembly.Location;
+Console.WriteLine(
+    $"[StartupDiag] Env={app.Environment.EnvironmentName} | " +
+    $"Dll={executingAssemblyPath} | " +
+    $"DllBuiltUtc={File.GetLastWriteTimeUtc(executingAssemblyPath):O} | " +
+    $"args({args.Length})=[{safeArgsSummary}] | " +
+    $"envArgs({envArgs.Length})=[{safeEnvArgsSummary}] | " +
+    $"ShouldRunSeedDemo(args)={argsMatch} | " +
+    $"ShouldRunSeedDemo(envArgs)={envArgsMatch}");
+
+if (argsMatch || envArgsMatch)
+{
+    Console.WriteLine($"[DemoDataSeeder] Seed mode detected (Environment: {app.Environment.EnvironmentName}).");
+
+    // Fail fast BEFORE touching IdentityRoleInitializer, BootstrapAdminInitializer, or the database.
+    DemoDataSeeder.EnsureSafeEnvironmentAndConnection(app.Environment, connectionString);
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    var demoOptions = scope.ServiceProvider.GetRequiredService<IOptions<DemoDataOptions>>().Value;
+    var seedLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("DemoDataSeeder");
+
+    var summary = await DemoDataSeeder.SeedAsync(
+        dbContext,
+        userManager,
+        roleManager,
+        app.Environment,
+        connectionString,
+        demoOptions,
+        seedLogger);
+
+    Console.WriteLine("DemoDataSeeder completed:");
+    Console.WriteLine($"  Author used (existing): {summary.AuthorUserName}");
+    Console.WriteLine($"  Tech community ('التقنية والبرمجة') found: {summary.TechCommunityFound}");
+    Console.WriteLine($"  Communities created: {summary.CommunitiesCreated} (skipped: {summary.CommunitiesSkipped})");
+    Console.WriteLine($"  Branches created: {summary.BranchesCreated} (skipped: {summary.BranchesSkipped})");
+    Console.WriteLine($"  Courses created: {summary.CoursesCreated} (skipped: {summary.CoursesSkipped})");
+    Console.WriteLine($"  Lessons created: {summary.LessonsCreated} (skipped: {summary.LessonsSkipped})");
+    Console.WriteLine($"  Exams created: {summary.ExamsCreated} (skipped: {summary.ExamsSkipped})");
+    Console.WriteLine($"  Questions created: {summary.QuestionsCreated}");
+    Console.WriteLine($"  Options created: {summary.OptionsCreated}");
+    return;
+}
+
+var exportArgIndex = Array.FindIndex(args, a => string.Equals(a, "--export-content", StringComparison.OrdinalIgnoreCase));
+if (exportArgIndex >= 0)
+{
+    var outputPath = exportArgIndex + 1 < args.Length
+        ? args[exportArgIndex + 1]
+        : "educational-content-bundle.json";
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var transferLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("EducationalContentTransfer");
+
+    var summary = await EducationalContentTransferService.ExportAsync(dbContext, outputPath, transferLogger);
+    Console.WriteLine($"Export completed: {summary.OutputPath}");
+    Console.WriteLine($"  Communities: {summary.CommunitiesExported}");
+    Console.WriteLine($"  Branches: {summary.BranchesExported}");
+    Console.WriteLine($"  Courses: {summary.CoursesExported}");
+    Console.WriteLine($"  Lessons: {summary.LessonsExported}");
+    Console.WriteLine($"  Exams: {summary.ExamsExported} (versions: {summary.ExamVersionsExported})");
+    Console.WriteLine($"  Questions: {summary.QuestionsExported}");
+    Console.WriteLine($"  Options: {summary.OptionsExported}");
+    return;
+}
+
+var importArgIndex = Array.FindIndex(args, a => string.Equals(a, "--import-content", StringComparison.OrdinalIgnoreCase));
+if (importArgIndex >= 0)
+{
+    if (importArgIndex + 1 >= args.Length)
+    {
+        throw new InvalidOperationException("Missing JSON file path after --import-content.");
+    }
+
+    var inputPath = args[importArgIndex + 1];
+    var dryRun = args.Any(a => string.Equals(a, "--dry-run", StringComparison.OrdinalIgnoreCase));
+    var confirmProduction = args.Any(a => string.Equals(a, "--confirm-production", StringComparison.OrdinalIgnoreCase));
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    var transferLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("EducationalContentTransfer");
+
+    var summary = await EducationalContentTransferService.ImportFromFileAsync(
+        dbContext,
+        userManager,
+        roleManager,
+        app.Environment,
+        inputPath,
+        dryRun,
+        confirmProduction,
+        transferLogger);
+
+    Console.WriteLine($"Import completed (DryRun={summary.DryRun}, Author={summary.AuthorUserName}):");
+    Console.WriteLine($"  Communities created: {summary.CommunitiesCreated} (skipped: {summary.CommunitiesSkipped})");
+    Console.WriteLine($"  Branches created: {summary.BranchesCreated} (skipped: {summary.BranchesSkipped})");
+    Console.WriteLine($"  Courses created: {summary.CoursesCreated} (skipped: {summary.CoursesSkipped})");
+    Console.WriteLine($"  Lessons created: {summary.LessonsCreated} (skipped: {summary.LessonsSkipped})");
+    Console.WriteLine($"  Exams created: {summary.ExamsCreated} (skipped: {summary.ExamsSkipped}, versions: {summary.ExamVersionsCreated})");
+    Console.WriteLine($"  Questions created: {summary.QuestionsCreated}");
+    Console.WriteLine($"  Options created: {summary.OptionsCreated}");
+    return;
+}
+
+if (args.Any(a => string.Equals(a, "--seed-engagement-demo", StringComparison.OrdinalIgnoreCase)))
+{
+    var dryRun = args.Any(a => string.Equals(a, "--dry-run", StringComparison.OrdinalIgnoreCase));
+    var credentialsArgIndex = Array.FindIndex(args, a => string.Equals(a, "--credentials-out", StringComparison.OrdinalIgnoreCase));
+    var credentialsPath = credentialsArgIndex >= 0 && credentialsArgIndex + 1 < args.Length
+        ? args[credentialsArgIndex + 1]
+        : DemoEngagementSeeder.DefaultCredentialsFileName;
+
+    DemoDataSeeder.EnsureSafeEnvironmentAndConnection(app.Environment, connectionString);
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("DemoEngagementSeeder");
+
+    var summary = await DemoEngagementSeeder.SeedAsync(
+        dbContext,
+        userManager,
+        roleManager,
+        app.Environment,
+        connectionString,
+        dryRun,
+        credentialsPath,
+        logger);
+
+    PrintEngagementSummary("DemoEngagementSeeder", summary);
+    return;
+}
+
+var exportEngagementArgIndex = Array.FindIndex(args, a => string.Equals(a, "--export-engagement", StringComparison.OrdinalIgnoreCase));
+if (exportEngagementArgIndex >= 0)
+{
+    var outputPath = exportEngagementArgIndex + 1 < args.Length
+        ? args[exportEngagementArgIndex + 1]
+        : "demo-engagement-bundle.local.json";
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("DemoEngagementTransfer");
+
+    var bundle = await DemoEngagementTransferService.ExportAsync(dbContext, userManager, outputPath, logger);
+    Console.WriteLine($"Engagement export completed: {Path.GetFullPath(outputPath)}");
+    Console.WriteLine($"  Users: {bundle.Users.Count}");
+    Console.WriteLine($"  CommunityMemberships: {bundle.CommunityMemberships.Count}");
+    Console.WriteLine($"  BranchMemberships: {bundle.BranchMemberships.Count}");
+    Console.WriteLine($"  Badges: {bundle.Badges.Count}");
+    Console.WriteLine($"  Posts: {bundle.Posts.Count}");
+    Console.WriteLine($"  Comments: {bundle.Comments.Count}");
+    Console.WriteLine($"  PostLikes: {bundle.PostLikes.Count}, PostSaves: {bundle.PostSaves.Count}, CommentLikes: {bundle.CommentLikes.Count}");
+    Console.WriteLine($"  CourseEnrollments: {bundle.CourseEnrollments.Count}");
+    Console.WriteLine($"  ExamAttempts: {bundle.ExamAttempts.Count}");
+    return;
+}
+
+var importEngagementArgIndex = Array.FindIndex(args, a => string.Equals(a, "--import-engagement", StringComparison.OrdinalIgnoreCase));
+if (importEngagementArgIndex >= 0)
+{
+    if (importEngagementArgIndex + 1 >= args.Length)
+    {
+        throw new InvalidOperationException("Missing JSON file path after --import-engagement.");
+    }
+
+    var inputPath = args[importEngagementArgIndex + 1];
+    var dryRun = args.Any(a => string.Equals(a, "--dry-run", StringComparison.OrdinalIgnoreCase));
+    var confirmProduction = args.Any(a => string.Equals(a, "--confirm-production", StringComparison.OrdinalIgnoreCase));
+    var credentialsArgIndex = Array.FindIndex(args, a => string.Equals(a, "--credentials-out", StringComparison.OrdinalIgnoreCase));
+    var credentialsPath = credentialsArgIndex >= 0 && credentialsArgIndex + 1 < args.Length
+        ? args[credentialsArgIndex + 1]
+        : DemoEngagementSeeder.DefaultCredentialsFileName;
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("DemoEngagementTransfer");
+
+    var summary = await DemoEngagementTransferService.ImportFromFileAsync(
+        dbContext,
+        userManager,
+        roleManager,
+        app.Environment,
+        inputPath,
+        dryRun,
+        confirmProduction,
+        credentialsPath,
+        logger);
+
+    PrintEngagementSummary("DemoEngagementImport", summary);
+    return;
+}
+
 if (builder.Configuration.GetValue<bool>("Identity:SeedRoles"))
 {
     using var scope = app.Services.CreateScope();
@@ -349,6 +565,29 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapControllers();
 
 app.Run();
+
+static void PrintEngagementSummary(string label, DemoEngagementSeedSummary summary)
+{
+    Console.WriteLine($"{label} completed (DryRun={summary.DryRun}):");
+    Console.WriteLine($"  Users created ({summary.UsersCreated.Count}): {string.Join(", ", summary.UsersCreated)}");
+    Console.WriteLine($"  Users skipped ({summary.UsersSkipped.Count}): {string.Join(", ", summary.UsersSkipped)}");
+    Console.WriteLine($"  Profiles: +{summary.ProfilesCreated} (skipped: {summary.ProfilesSkipped})");
+    Console.WriteLine($"  CommunityMemberships: +{summary.CommunityMembershipsCreated} (skipped: {summary.CommunityMembershipsSkipped})");
+    Console.WriteLine($"  BranchMemberships: +{summary.BranchMembershipsCreated} (skipped: {summary.BranchMembershipsSkipped})");
+    Console.WriteLine($"  BadgeGrants: +{summary.BadgeGrantsCreated} (skipped: {summary.BadgeGrantsSkipped}, experiences: +{summary.BadgeExperiencesCreated})");
+    Console.WriteLine($"  Posts: +{summary.PostsCreated} (skipped: {summary.PostsSkipped})");
+    Console.WriteLine($"  Comments: +{summary.CommentsCreated} (skipped: {summary.CommentsSkipped})");
+    Console.WriteLine($"  PostLikes: +{summary.PostLikesCreated} (skipped: {summary.PostLikesSkipped})");
+    Console.WriteLine($"  PostSaves: +{summary.PostSavesCreated} (skipped: {summary.PostSavesSkipped})");
+    Console.WriteLine($"  CommentLikes: +{summary.CommentLikesCreated} (skipped: {summary.CommentLikesSkipped})");
+    Console.WriteLine($"  CourseEnrollments: +{summary.CourseEnrollmentsCreated} (skipped: {summary.CourseEnrollmentsSkipped})");
+    Console.WriteLine($"  LessonProgress: +{summary.LessonProgressCreated} (skipped: {summary.LessonProgressSkipped})");
+    Console.WriteLine($"  ExamAttempts: +{summary.ExamAttemptsCreated} (skipped: {summary.ExamAttemptsSkipped}, answers: +{summary.ExamAnswersCreated})");
+    if (!string.IsNullOrWhiteSpace(summary.CredentialsOutputPath))
+    {
+        Console.WriteLine($"  Credentials file (keep local, git-ignored): {summary.CredentialsOutputPath}");
+    }
+}
 
 static string[] ParseAllowedOrigins(IConfiguration configuration)
 {

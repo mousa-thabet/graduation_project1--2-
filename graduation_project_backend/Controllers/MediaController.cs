@@ -146,6 +146,7 @@ public class MediaController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status416RangeNotSatisfiable)]
     public async Task<IActionResult> GetContent(
         string mediaId,
         CancellationToken cancellationToken = default)
@@ -155,14 +156,20 @@ public class MediaController : ControllerBase
             return BadRequest(new { message = "Invalid mediaId." });
         }
 
+        var rangeHeader = Request.Headers.Range.ToString();
+        var ifRangeHeader = Request.Headers.IfRange.ToString();
+
         Guid? currentUserId = ControllerHelpers.TryGetUserId(User, out var uid) ? uid : null;
         var result = await _mediaService.OpenContentAsync(
             parsedMediaId,
             currentUserId,
             User.IsInRole("Admin"),
+            string.IsNullOrWhiteSpace(rangeHeader) ? null : rangeHeader,
+            string.IsNullOrWhiteSpace(ifRangeHeader) ? null : ifRangeHeader,
             cancellationToken);
 
-        if (result.Status != MediaAccessStatus.Succeeded || result.ContentStream is null)
+        if (result.Status != MediaAccessStatus.Succeeded ||
+            (result.ContentStream is null && result.StatusCode != StatusCodes.Status416RangeNotSatisfiable))
         {
             return result.Status switch
             {
@@ -173,7 +180,52 @@ public class MediaController : ControllerBase
         }
 
         Response.Headers.XContentTypeOptions = "nosniff";
-        return File(result.ContentStream, result.ContentType!, enableRangeProcessing: true);
+
+        var hasUpstreamRangeResponse =
+            result.StatusCode != StatusCodes.Status200OK
+            || !string.IsNullOrWhiteSpace(result.AcceptRanges)
+            || !string.IsNullOrWhiteSpace(result.ContentRange)
+            || result.ContentLength.HasValue
+            || !string.IsNullOrWhiteSpace(result.ETag)
+            || result.LastModified.HasValue;
+
+        if (!hasUpstreamRangeResponse && result.ContentStream is not null && result.ContentStream.CanSeek)
+        {
+            return File(result.ContentStream, result.ContentType!, enableRangeProcessing: true);
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.AcceptRanges))
+        {
+            Response.Headers.AcceptRanges = result.AcceptRanges;
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.ContentRange))
+        {
+            Response.Headers.ContentRange = result.ContentRange;
+        }
+
+        if (result.ContentLength.HasValue)
+        {
+            Response.ContentLength = result.ContentLength.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.ETag))
+        {
+            Response.Headers.ETag = result.ETag;
+        }
+
+        if (result.LastModified.HasValue)
+        {
+            Response.Headers.LastModified = result.LastModified.Value.ToString("R");
+        }
+
+        if (result.StatusCode == StatusCodes.Status416RangeNotSatisfiable)
+        {
+            return StatusCode(StatusCodes.Status416RangeNotSatisfiable);
+        }
+
+        Response.StatusCode = result.StatusCode;
+        return File(result.ContentStream!, result.ContentType!);
     }
 
     [HttpDelete("{mediaId}")]

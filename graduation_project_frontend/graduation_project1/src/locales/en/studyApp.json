@@ -51,6 +51,10 @@
     "mentionLabel": "People suggestions",
     "posting": "Posting...",
     "attachmentUnsupported": "Uploading post attachments directly on post creation is not supported by the server yet.",
+    "mediaEmpty": "The selected file is empty and cannot be uploaded.",
+    "mediaInvalidType": "Unsupported file type. Only supported image, video, and audio files are allowed.",
+    "mediaTooLarge": "The selected file exceeds the maximum allowed size.",
+    "mediaUploadFailed": "Failed to upload the attached file. The post was not created.",
     "pollUnsupported": "Creating polls with new posts is not supported by the server yet.",
     "communityRequired": "An active server community is required to post in Community."
   },

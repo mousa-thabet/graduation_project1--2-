@@ -1,0 +1,3428 @@
+{
+  "SchemaVersion": 1,
+  "ExportedAtUtc": "2026-12-21T21:43:57.4499212Z",
+  "Communities": [
+    {
+      "Key": "backend",
+      "NameAr": "تطوير الخلفية",
+      "NameEn": "Backend Development",
+      "DescriptionAr": "مجتمع متخصص في بناء واجهات البرمجة وقواعد البيانات والأمن والنشر باستخدام ASP.NET Core وC# وSQL Server.",
+      "DescriptionEn": "Focused on building APIs, databases, authentication, and deployment with ASP.NET Core, C#, and SQL Server.",
+      "Color": "#0EA5E9",
+      "IsGeneral": false,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend",
+      "NameAr": "تطوير الواجهات",
+      "NameEn": "Frontend Development",
+      "DescriptionAr": "مجتمع لتعلم بناء واجهات ويب عصرية وتفاعلية باستخدام HTML وCSS وJavaScript وTypeScript وReact.",
+      "DescriptionEn": "Dedicated to building modern interactive web UIs with HTML, CSS, JavaScript, TypeScript, and React.",
+      "Color": "#8B5CF6",
+      "IsGeneral": false,
+      "IsActive": true
+    }
+  ],
+  "Branches": [
+    {
+      "Key": "backend::ASP.NET Core & Web API",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "NameAr": "ASP.NET Core وWeb API",
+      "NameEn": "ASP.NET Core & Web API",
+      "DescriptionAr": "تصميم وبناء REST APIs، الوسطاء (Middleware)، والتحقق من الطلبات.",
+      "DescriptionEn": "Designing REST APIs, middleware pipelines, and request validation.",
+      "TagsJson": "[\"ASP.NET Core\",\"REST API\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "backend::Authentication & JWT",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "NameAr": "Authentication وJWT",
+      "NameEn": "Authentication & JWT",
+      "DescriptionAr": "المصادقة والتفويض، JWT، ASP.NET Core Identity، والصلاحيات.",
+      "DescriptionEn": "Authentication, authorization, JWT tokens, Identity, and role policies.",
+      "TagsJson": "[\"JWT\",\"Security\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "backend::C# & OOP",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "NameAr": "C# وOOP",
+      "NameEn": "C# & OOP",
+      "DescriptionAr": "أساسيات لغة C#، البرمجة الكائنية، البرمجة غير المتزامنة، وLINQ.",
+      "DescriptionEn": "C# fundamentals, object-oriented programming, async/await, and LINQ.",
+      "TagsJson": "[\"C#\",\"OOP\",\"LINQ\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "backend::Docker & Deployment",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "NameAr": "Docker والنشر",
+      "NameEn": "Docker & Deployment",
+      "DescriptionAr": "إنشاء حاويات Docker، إعدادات البيئة، والنشر السحابي الآمن.",
+      "DescriptionEn": "Containerization with Docker, environment configuration, and cloud deployment.",
+      "TagsJson": "[\"Docker\",\"Deployment\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "backend::Entity Framework Core",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "NameAr": "Entity Framework Core",
+      "NameEn": "Entity Framework Core",
+      "DescriptionAr": "إعداد DbContext، الترحيلات، العلاقات، وتحسين أداء الاستعلامات.",
+      "DescriptionEn": "DbContext configuration, migrations, relationships, and EF Core performance.",
+      "TagsJson": "[\"EF Core\",\"ORM\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "backend::SQL Server",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "NameAr": "SQL Server",
+      "NameEn": "SQL Server",
+      "DescriptionAr": "تصميم الجداول، العلاقات، التطبيع، الفهارس، وتحسين الاستعلامات.",
+      "DescriptionEn": "Schema design, relationships, normalization, indexing, and query tuning.",
+      "TagsJson": "[\"SQL Server\",\"Database\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend::HTML & CSS",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "NameAr": "HTML وCSS",
+      "NameEn": "HTML & CSS",
+      "DescriptionAr": "بناء صفحات دلالية متجاوبة باستخدام Flexbox وCSS Grid.",
+      "DescriptionEn": "Semantic markup and responsive layouts with Flexbox and CSS Grid.",
+      "TagsJson": "[\"HTML\",\"CSS\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend::JavaScript",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "NameAr": "JavaScript",
+      "NameEn": "JavaScript",
+      "DescriptionAr": "ES6+، الدوال، البرمجة غير المتزامنة، والتعامل مع DOM وFetch.",
+      "DescriptionEn": "ES6+, functions, async/await, DOM manipulation, and Fetch API.",
+      "TagsJson": "[\"JavaScript\",\"ES6\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend::React",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "NameAr": "React",
+      "NameEn": "React",
+      "DescriptionAr": "المكونات، Hooks، إدارة الحالة، والتكامل مع واجهات API.",
+      "DescriptionEn": "Components, hooks, state management, and REST API integration.",
+      "TagsJson": "[\"React\",\"Hooks\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend::TypeScript",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "NameAr": "TypeScript",
+      "NameEn": "TypeScript",
+      "DescriptionAr": "الأنواع الساكنة، الواجهات، Generics، وبناء كود واجهة أكثر أمانًا.",
+      "DescriptionEn": "Static typing, interfaces, generics, and safer frontend codebases.",
+      "TagsJson": "[\"TypeScript\",\"Types\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend::UI/UX",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "NameAr": "UI/UX",
+      "NameEn": "UI/UX",
+      "DescriptionAr": "أسس تصميم تجربة المستخدم، التباين، التدرج البصري، وإمكانية الوصول.",
+      "DescriptionEn": "User experience fundamentals, contrast, visual hierarchy, and accessibility.",
+      "TagsJson": "[\"UI/UX\",\"Accessibility\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "frontend::Vite & Testing",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "NameAr": "Vite والاختبارات",
+      "NameEn": "Vite & Testing",
+      "DescriptionAr": "إعداد Vite، Proxy التطوير، Lint، واختبارات الوحدة للواجهات.",
+      "DescriptionEn": "Vite setup, dev proxying, linting, and frontend unit testing.",
+      "TagsJson": "[\"Vite\",\"Testing\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "tech::Application Security",
+      "CommunityKey": "tech",
+      "CommunityNameAr": "التقنية والبرمجة",
+      "CommunityNameEn": "Technology and Programming",
+      "NameAr": "أمن التطبيقات",
+      "NameEn": "Application Security",
+      "DescriptionAr": "حماية واجهات البرمجة من الثغرات الشائعة وفق OWASP.",
+      "DescriptionEn": "Securing web applications and APIs against common OWASP vulnerabilities.",
+      "TagsJson": "[\"Security\",\"OWASP\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "tech::Git & Version Control",
+      "CommunityKey": "tech",
+      "CommunityNameAr": "التقنية والبرمجة",
+      "CommunityNameEn": "Technology and Programming",
+      "NameAr": "Git وإدارة النسخ",
+      "NameEn": "Git & Version Control",
+      "DescriptionAr": "إدارة الفروع، مراجعة الأكواد، وحل التعارضات باحترافية.",
+      "DescriptionEn": "Branching workflows, pull requests, and conflict resolution.",
+      "TagsJson": "[\"Git\",\"GitHub\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "tech::Software Engineering",
+      "CommunityKey": "tech",
+      "CommunityNameAr": "التقنية والبرمجة",
+      "CommunityNameEn": "Technology and Programming",
+      "NameAr": "هندسة البرمجيات",
+      "NameEn": "Software Engineering",
+      "DescriptionAr": "دورة حياة تطوير البرمجيات، مبادئ SOLID، وأنماط التصميم.",
+      "DescriptionEn": "Software development lifecycle, SOLID principles, and design patterns.",
+      "TagsJson": "[\"SOLID\",\"Architecture\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    },
+    {
+      "Key": "tech::Software Testing & QA",
+      "CommunityKey": "tech",
+      "CommunityNameAr": "التقنية والبرمجة",
+      "CommunityNameEn": "Technology and Programming",
+      "NameAr": "اختبار البرمجيات وضمان الجودة",
+      "NameEn": "Software Testing & QA",
+      "DescriptionAr": "اختبارات الوحدة والتكامل وضمان جودة الإصدارات.",
+      "DescriptionEn": "Unit testing, integration testing, and release quality assurance.",
+      "TagsJson": "[\"Testing\",\"QA\"]",
+      "IsSystemDefined": true,
+      "IsActive": true
+    }
+  ],
+  "Courses": [
+    {
+      "Key": "backend::course::إتقان Entity Framework Core في المشاريع الحقيقية",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::Entity Framework Core",
+      "BranchNameAr": "Entity Framework Core",
+      "BranchNameEn": "Entity Framework Core",
+      "Level": "Intermediate",
+      "Title": "إتقان Entity Framework Core في المشاريع الحقيقية",
+      "Description": "إعداد الكيانات والقيود بـ Fluent API، إدارة Migrations، وتحسين استعلامات القراءة.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "إعداد ApplicationDbContext وFluent API",
+          "DurationMinutes": 25,
+          "Notes": "فصل إعدادات الجداول في ملفات IEntityTypeConfiguration وضبط القيود والفهارس الفريدة.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "إدارة Migrations بأمان",
+          "DurationMinutes": 24,
+          "Notes": "إنشاء ومراجعة الترحيلات قبل تطبيقها وتجنب فقدان البيانات في بيئات الإنتاج.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "تحميل البيانات المرتبطة (Include / Projection)",
+          "DurationMinutes": 28,
+          "Notes": "المقارنة بين تحميل الكيانات كاملة والإسقاط المباشر بـ Select لتقليل حجم البيانات المنقولة.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "تحسين الأداء باستخدام AsNoTracking",
+          "DurationMinutes": 20,
+          "Notes": "متى نستخدم AsNoTracking في استعلامات القراءة فقط لتقليل استهلاك الذاكرة ووقت التنفيذ.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "backend::course::أساسيات C# والبرمجة الكائنية (OOP)",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::C# & OOP",
+      "BranchNameAr": "C# وOOP",
+      "BranchNameEn": "C# & OOP",
+      "Level": "Beginner",
+      "Title": "أساسيات C# والبرمجة الكائنية (OOP)",
+      "Description": "دورة شاملة لتعلم بناء برامج منظمة بلغة C# باستخدام الأصناف والوراثة والتغليف وتعدد الأشكال.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "مدخل إلى C# والأنواع الأساسية",
+          "DurationMinutes": 20,
+          "Notes": "تعرف على بناء تطبيق .NET الأول، أنواع القيم والمراجع، والتعامل مع السلاسل النصية والمصفوفات.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "الأصناف والكائنات والتغليف (Encapsulation)",
+          "DurationMinutes": 28,
+          "Notes": "كيف تصمم Class نظيفًا باستخدام Properties وConstructors وحماية الحالة الداخلية للكائن.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "الوراثة وتعدد الأشكال والواجهات (Interfaces)",
+          "DurationMinutes": 32,
+          "Notes": "فهم الفرق بين Abstract Class وInterface وتطبيق مبدأ البرمجة نحو التجريد.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "التعامل مع المجموعات وLINQ",
+          "DurationMinutes": 26,
+          "Notes": "استخدام List وDictionary وWhere وSelect وOrderBy لكتابة استعلامات مقروءة على البيانات.",
+          "SortOrder": 4
+        },
+        {
+          "Title": "البرمجة غير المتزامنة (async / await)",
+          "DurationMinutes": 25,
+          "Notes": "فهم Task وكيفية تنفيذ عمليات الإدخال والإخراج دون حجب الخيط الرئيسي مع تمرير CancellationToken.",
+          "SortOrder": 5
+        }
+      ]
+    },
+    {
+      "Key": "backend::course::المصادقة والتفويض وحماية APIs بـ JWT وIdentity",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::Authentication & JWT",
+      "BranchNameAr": "Authentication وJWT",
+      "BranchNameEn": "Authentication & JWT",
+      "Level": "Advanced",
+      "Title": "المصادقة والتفويض وحماية APIs بـ JWT وIdentity",
+      "Description": "بناء نظام دخول وصلاحيات متكامل يشمل ASP.NET Core Identity وClaims وPolicies وRate Limiting.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "إعداد ASP.NET Core Identity وإدارة كلمات المرور",
+          "DurationMinutes": 26,
+          "Notes": "تخزين كلمات المرور عبر Hashing آمن وتفعيل سياسات القفل بعد المحاولات الفاشلة.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "توليد والتحقق من رموز JWT",
+          "DurationMinutes": 30,
+          "Notes": "بنية التوكن (Header, Payload, Signature)، ضبط Issuer وAudience ومدة الصلاحية exp وحماية المفتاح السري.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "التفويض المبني على الأدوار والسياسات (Policies)",
+          "DurationMinutes": 24,
+          "Notes": "تعريف سياسات مثل AdminOnly وExamAuthor وفرضها على المسارات الحساسة.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "حماية نقاط المصادقة من الهجمات",
+          "DurationMinutes": 22,
+          "Notes": "تطبيق Rate Limiting وCORS المقيّد وعدم تسريب الأسرار في الكود أو ملفات Git.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "backend::course::بناء RESTful Web APIs باستخدام ASP.NET Core",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::ASP.NET Core & Web API",
+      "BranchNameAr": "ASP.NET Core وWeb API",
+      "BranchNameEn": "ASP.NET Core & Web API",
+      "Level": "Intermediate",
+      "Title": "بناء RESTful Web APIs باستخدام ASP.NET Core",
+      "Description": "تعلّم تصميم وتطوير واجهات برمجة احترافية تشمل Controllers وDI والوسطاء والتعامل مع الأخطاء.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "معمارية ASP.NET Core ومسار الطلبات (Middleware)",
+          "DurationMinutes": 24,
+          "Notes": "كيف يمر كل طلب HTTP عبر Middleware Pipeline وأهمية ترتيب تسجيل المكونات.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "بناء Controllers وتصميم المسارات (RESTful Routing)",
+          "DurationMinutes": 26,
+          "Notes": "تحديد أفعال HTTP الصحيحة (GET, POST, PUT, DELETE) وإرجاع رموز الحالة المناسبة مثل 200 و201 و204 و404.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "حقن الاعتماديات (Dependency Injection)",
+          "DurationMinutes": 22,
+          "Notes": "فهم دورات الحياة Scoped وTransient وSingleton وتطبيقها لفصل طبقة الخدمات عن الـ Controllers.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "التحقق من المدخلات وDTOs",
+          "DurationMinutes": 25,
+          "Notes": "استخدام Data Annotations ونماذج Request/Response لمنع تسرب الكيانات الداخلية وحماية الـ API.",
+          "SortOrder": 4
+        },
+        {
+          "Title": "التوثيق باستخدام Swagger وOpenAPI",
+          "DurationMinutes": 18,
+          "Notes": "توصيف نقاط النهاية وأنواع الاستجابات وتفعيل دعم Bearer Token داخل Swagger UI.",
+          "SortOrder": 5
+        }
+      ]
+    },
+    {
+      "Key": "backend::course::تصميم قواعد البيانات وتحسين الأداء في SQL Server",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::SQL Server",
+      "BranchNameAr": "SQL Server",
+      "BranchNameEn": "SQL Server",
+      "Level": "Intermediate",
+      "Title": "تصميم قواعد البيانات وتحسين الأداء في SQL Server",
+      "Description": "من النمذجة العلائقية والتطبيع إلى الفهارس وخطط التنفيذ والمعاملات الآمنة.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "مخطط الكيانات والعلاقات (ERD)",
+          "DurationMinutes": 24,
+          "Notes": "تحديد الكيانات، المفاتيح الأساسية والأجنبية، وعلاقات 1:1 و1:N وN:M مع قيود الحذف.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "التطبيع العلائقي (1NF – 3NF)",
+          "DurationMinutes": 30,
+          "Notes": "إزالة التكرار غير المرغوب وتفادي شذوذ الإضافة والتعديل والحذف في الجداول.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "كتابة استعلامات متقدمة (JOINs وGROUP BY وHAVING)",
+          "DurationMinutes": 28,
+          "Notes": "دمج الجداول واستخراج الإحصائيات والتمييز بين التصفية قبل التجميع وبعده.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "الفهارس وخطط التنفيذ (Indexing & Execution Plans)",
+          "DurationMinutes": 32,
+          "Notes": "اختيار الفهارس المركبة والمصفاة (Filtered Indexes) وموازنة سرعة القراءة مع تكلفة الكتابة.",
+          "SortOrder": 4
+        },
+        {
+          "Title": "المعاملات ومبادئ ACID",
+          "DurationMinutes": 22,
+          "Notes": "ضمان اتساق البيانات عند العمليات المتعددة وتجنب حالات التضارب والتكرار.",
+          "SortOrder": 5
+        }
+      ]
+    },
+    {
+      "Key": "backend::course::تعبئة ونشر تطبيقات .NET باستخدام Docker",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::Docker & Deployment",
+      "BranchNameAr": "Docker والنشر",
+      "BranchNameEn": "Docker & Deployment",
+      "Level": "Advanced",
+      "Title": "تعبئة ونشر تطبيقات .NET باستخدام Docker",
+      "Description": "تعلم كتابة Multi-stage Dockerfile وإدارة متغيرات البيئة وتأمين النشر السحابي.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "مفاهيم الصور والحاويات (Images & Containers)",
+          "DurationMinutes": 20,
+          "Notes": "الفرق بين Image وContainer وطبقات البناء وإدارة المنافذ والشبكات.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "كتابة Multi-stage Dockerfile لتطبيق .NET",
+          "DurationMinutes": 28,
+          "Notes": "فصل مرحلة البناء عن مرحلة التشغيل لتقليل حجم الصورة النهائية وتعزيز الأمان.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "إدارة الإعدادات والأسرار عبر متغيرات البيئة",
+          "DurationMinutes": 22,
+          "Notes": "استخدام صيغة __ لتحويل الإعدادات المتداخلة وعدم تضمين ملفات .env داخل الصورة أو المستودع.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "فحوصات الصحة (Health Checks) وReverse Proxy",
+          "DurationMinutes": 24,
+          "Notes": "ربط نقطة /health مع Docker وNginx وتمرير Forwarded Headers بشكل صحيح.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "frontend::course::JavaScript الحديثة من الصفر إلى التطبيق العملي",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::JavaScript",
+      "BranchNameAr": "JavaScript",
+      "BranchNameEn": "JavaScript",
+      "Level": "Beginner",
+      "Title": "JavaScript الحديثة من الصفر إلى التطبيق العملي",
+      "Description": "تغطية شاملة لميزات ES6+ والتعامل مع المصفوفات والوعود (Promises) وطلبات HTTP.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "المتغيرات والنطاق والدوال السهمية",
+          "DurationMinutes": 20,
+          "Notes": "الفرق بين let وconst وvar وكيفية كتابة دوال واضحة باستخدام Arrow Functions.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "التعامل مع المصفوفات والكائنات (map, filter, reduce)",
+          "DurationMinutes": 28,
+          "Notes": "كتابة تحويلات بيانات نظيفة بدون تعديل المصفوفات الأصلية (Immutability).",
+          "SortOrder": 2
+        },
+        {
+          "Title": "البرمجة غير المتزامنة (Promises وasync/await)",
+          "DurationMinutes": 26,
+          "Notes": "معالجة الأخطاء بـ try/catch وإدارة عدة طلبات متوازية باستخدام Promise.all.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "جلب البيانات عبر Fetch API وAbortController",
+          "DurationMinutes": 24,
+          "Notes": "إرسال طلبات JSON وFormData ومعالجة المهلة الزمنية وإلغاء الطلبات غير المطلوبة.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "frontend::course::TypeScript لتطوير واجهات موثوقة",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::TypeScript",
+      "BranchNameAr": "TypeScript",
+      "BranchNameEn": "TypeScript",
+      "Level": "Intermediate",
+      "Title": "TypeScript لتطوير واجهات موثوقة",
+      "Description": "تعلم إضافة الأنواع الساكنة لاكتشاف الأخطاء مبكرًا وتحسين قابلية صيانة المشاريع.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "الأنواع الأساسية وType Inference",
+          "DurationMinutes": 20,
+          "Notes": "تحديد أنواع المتغيرات والدوال وتجنب الإفراط في استخدام any.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "Interfaces وType Aliases والأنواع الاتحادية",
+          "DurationMinutes": 25,
+          "Notes": "تمثيل استجابات الـ API وحالات الواجهة (loading, success, error) بدقة.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "الأنواع العامة (Generics)",
+          "DurationMinutes": 28,
+          "Notes": "كتابة دوال ومكونات قابلة لإعادة الاستخدام مع الحفاظ على سلامة الأنواع.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "التحقق من النوع (Type Narrowing) وأفضل الممارسات",
+          "DurationMinutes": 22,
+          "Notes": "استخدام typeof وin وDiscriminated Unions لمنع أخطاء null وundefined.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "frontend::course::أسس تصميم UI/UX وإمكانية الوصول",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::UI/UX",
+      "BranchNameAr": "UI/UX",
+      "BranchNameEn": "UI/UX",
+      "Level": "Beginner",
+      "Title": "أسس تصميم UI/UX وإمكانية الوصول",
+      "Description": "كيفية تصميم واجهات واضحة وسهلة الاستخدام تراعي التباين والتنقل بلوحة المفاتيح.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "التدرج البصري والطباعة والمسافات",
+          "DurationMinutes": 20,
+          "Notes": "استخدام الخطوط والأوزان والمساحات البيضاء لتوجيه عين المستخدم للمعلومات الأهم.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "الألوان والتباين وتصميم الثيمات",
+          "DurationMinutes": 22,
+          "Notes": "ضمان وضوح النصوص والأزرار في الوضع الفاتح والداكن وفق معايير WCAG.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "تجربة النماذج والرسائل التوجيهية",
+          "DurationMinutes": 24,
+          "Notes": "تقليل أخطاء الإدخال وعرض حالات التحميل والخطأ والنجاح بوضوح.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "إمكانية الوصول (Accessibility & ARIA)",
+          "DurationMinutes": 26,
+          "Notes": "دعم قارئات الشاشة والتنقل عبر Tab واستخدام سمات aria-label وrole بشكل سليم.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "frontend::course::إعداد Vite وLint واختبارات الوحدة للواجهات",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::Vite & Testing",
+      "BranchNameAr": "Vite والاختبارات",
+      "BranchNameEn": "Vite & Testing",
+      "Level": "Advanced",
+      "Title": "إعداد Vite وLint واختبارات الوحدة للواجهات",
+      "Description": "تهيئة بيئة تطوير وبناء سريعة مع Proxy محلي واختبارات موثوقة لطبقة API.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "تهيئة Vite وبيئات التشغيل (.env)",
+          "DurationMinutes": 20,
+          "Notes": "الفرق بين متغيرات التطوير والبناء وكيفية تجنب تضمين أي أسرار في حزمة المتصفح.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "إعداد Vite Dev Proxy والمهلات الزمنية",
+          "DurationMinutes": 24,
+          "Notes": "توجيه طلبات /api إلى الخادم الخلفي وتجنب أخطاء CORS ومهلات رفع الملفات.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "فحص الجودة باستخدام oxlint / ESLint",
+          "DurationMinutes": 18,
+          "Notes": "اكتشاف الأخطاء المبكرة والحفاظ على اتساق أسلوب الكود عبر الفريق.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "كتابة اختبارات وحدة باستخدام node:test",
+          "DurationMinutes": 26,
+          "Notes": "عزل fetch بـ Mock للتحقق من الرؤوس والمهلات ومعالجة الأخطاء دون خادم فعلي.",
+          "SortOrder": 4
+        }
+      ]
+    },
+    {
+      "Key": "frontend::course::بناء تطبيقات React احترافية باستخدام Hooks",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::React",
+      "BranchNameAr": "React",
+      "BranchNameEn": "React",
+      "Level": "Intermediate",
+      "Title": "بناء تطبيقات React احترافية باستخدام Hooks",
+      "Description": "تصميم مكونات قابلة لإعادة الاستخدام، إدارة الحالة، والتكامل النظيف مع ASP.NET Core API.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "تفكيك الواجهة إلى مكونات وإدارة Props",
+          "DurationMinutes": 20,
+          "Notes": "تنظيم المجلدات وتمرير البيانات والأحداث بطريقة واضحة وسهلة الاختبار.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "إدارة الحالة المحلية (useState وuseReducer)",
+          "DurationMinutes": 28,
+          "Notes": "اختيار الأداة الأنسب لإدارة النماذج والقوائم والحالات المترابطة.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "التأثيرات الجانبية (useEffect) وتفادي التسريبات",
+          "DurationMinutes": 26,
+          "Notes": "كتابة دالة تنظيف وإلغاء الطلبات عند إزالة المكون أو تغيّر المعرفات.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "الخطافات المخصصة (Custom Hooks)",
+          "DurationMinutes": 24,
+          "Notes": "استخراج منطق المنشورات والدورات والإشعارات في Hooks مستقلة مثل useCourses.",
+          "SortOrder": 4
+        },
+        {
+          "Title": "التكامل مع REST APIs ومعالجة الأخطاء",
+          "DurationMinutes": 25,
+          "Notes": "تحويل رموز HTTP إلى رسائل واضحة ومترجمة للمستخدم بالعربية والإنجليزية.",
+          "SortOrder": 5
+        }
+      ]
+    },
+    {
+      "Key": "frontend::course::تطوير واجهات متجاوبة باستخدام HTML وCSS",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::HTML & CSS",
+      "BranchNameAr": "HTML وCSS",
+      "BranchNameEn": "HTML & CSS",
+      "Level": "Beginner",
+      "Title": "تطوير واجهات متجاوبة باستخدام HTML وCSS",
+      "Description": "بناء صفحات ويب حديثة تدعم العربية (RTL) وتعمل بسلاسة على جميع أحجام الشاشات.",
+      "Status": "Published",
+      "Lessons": [
+        {
+          "Title": "عناصر HTML5 الدلالية (Semantic HTML)",
+          "DurationMinutes": 18,
+          "Notes": "استخدام header وnav وmain وarticle لتحسين قابلية القراءة ومحركات البحث.",
+          "SortOrder": 1
+        },
+        {
+          "Title": "تخطيط الصفحات باستخدام Flexbox",
+          "DurationMinutes": 24,
+          "Notes": "محاذاة العناصر وتوزيع المساحات وبناء أشرطة التنقل والبطاقات بمرونة.",
+          "SortOrder": 2
+        },
+        {
+          "Title": "تصميم الشبكات بـ CSS Grid",
+          "DurationMinutes": 28,
+          "Notes": "بناء لوحات تحكم وتخطيطات معقدة متعددة الأعمدة مع مسافات متناسقة.",
+          "SortOrder": 3
+        },
+        {
+          "Title": "التجاوب ودعم RTL والمتغيرات اللونية",
+          "DurationMinutes": 22,
+          "Notes": "استخدام Media Queries وخصائص CSS المنطقية مثل margin-inline لدعم العربية والإنجليزية معًا.",
+          "SortOrder": 4
+        }
+      ]
+    }
+  ],
+  "Exams": [
+    {
+      "Key": "backend::exam::اختبار ASP.NET Core وWeb API",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::ASP.NET Core & Web API",
+      "BranchNameAr": "ASP.NET Core وWeb API",
+      "BranchNameEn": "ASP.NET Core & Web API",
+      "CourseKey": "backend::course::بناء RESTful Web APIs باستخدام ASP.NET Core",
+      "CourseTitle": "بناء RESTful Web APIs باستخدام ASP.NET Core",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار ASP.NET Core وWeb API",
+          "Description": "يغطي REST وMiddleware وDependency Injection ورموز الحالة.",
+          "DurationMinutes": 25,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما رمز الحالة HTTP الأنسب عند إنشاء مورد جديد بنجاح؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "201 يشير إلى إنشاء المورد بنجاح.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "200 OK",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "201 Created",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "204 No Content",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "400 Bad Request",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي دورة حياة DI تنشئ نسخة واحدة لكل طلب HTTP؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "Scoped مناسبة لـ DbContext والخدمات المرتبطة بالطلب.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "Transient",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "Scoped",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "Singleton",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "Static",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي فعل HTTP يُستخدم عادةً لحذف مورد؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "DELETE يعبر عن حذف المورد المطلوب.",
+              "CorrectOptionOrder": 3,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "GET",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "POST",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "DELETE",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "HEAD",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الفائدة الأساسية من استخدام DTOs بدل إرجاع كيانات EF مباشرة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "DTOs تفصل نموذج قاعدة البيانات عن نموذج الـ API.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "إبطاء الاستجابة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "منع كشف الحقول الداخلية والتحكم في العقد",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "إلغاء الحاجة للتحقق",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "استبدال SQL",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما رمز الحالة الصحيح عند طلب غير مصادق عليه (دون توكن صالح)؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "401 يعني أن المستخدم لم يُثبت هويته.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "401 Unauthorized",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "403 Forbidden",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "404 Not Found",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "409 Conflict",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ماذا يعني الرمز 403 Forbidden؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "403 يمنع الوصول رغم نجاح المصادقة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "المورد غير موجود",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "الهوية معروفة لكن الصلاحية غير كافية",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "خطأ خادم داخلي",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "بيانات الطلب فارغة",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما أهمية ترتيب Middleware داخل Program.cs؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "مثل وضع UseAuthentication قبل UseAuthorization.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "لا يؤثر الترتيب",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "يمر الطلب بالوسطاء بنفس ترتيب إضافتها",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "يُنفذ عشوائيًا",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "يؤثر فقط في Swagger",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يُفضّل تسجيل ApplicationDbContext بدورة حياة Singleton.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "DbContext ليس آمنًا لتعدد الخيوط ويجب أن يكون Scoped.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يمكن لـ ASP.NET Core استخدام Data Annotations للتحقق التلقائي من نماذج الطلب.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "[ApiController] يعيد 400 تلقائيًا عند فشل ModelState.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "من الصحيح إرجاع 204 No Content مع رسالة نجاح فارغة عند الحذف الناجح.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "204 تعني نجاح العملية دون جسم استجابة.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "frontend::exam::اختبار HTML وCSS والتصميم المتجاوب",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::HTML & CSS",
+      "BranchNameAr": "HTML وCSS",
+      "BranchNameEn": "HTML & CSS",
+      "CourseKey": "frontend::course::تطوير واجهات متجاوبة باستخدام HTML وCSS",
+      "CourseTitle": "تطوير واجهات متجاوبة باستخدام HTML وCSS",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار HTML وCSS والتصميم المتجاوب",
+          "Description": "يقيس إتقانك للوسوم الدلالية وFlexbox وGrid ودعم RTL.",
+          "DurationMinutes": 20,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي وسم HTML5 يُستخدم لتمثيل المحتوى الرئيسي الفريد في الصفحة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يساعد قارئات الشاشة على القفز مباشرة للمحتوى الرئيسي.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "<section>",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "<main>",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "<div>",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "<span>",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي خاصية في Flexbox تتحكم في المحاذاة على المحور الرئيسي؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "justify-content تعمل على Main Axis.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "align-items",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "justify-content",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "flex-wrap",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "gap",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي وحدة CSS تعتمد على حجم خط العنصر الجذري (html)؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "rem اختصار لـ root em.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "em",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "rem",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "px",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "vw",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما السمة المطلوبة لتفعيل اتجاه العربية في عنصر html؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "dir=\"rtl\" تضبط اتجاه التخطيط من اليمين لليسار.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "lang=\"rtl\"",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "dir=\"rtl\"",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "align=\"right\"",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "text=\"rtl\"",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي خاصية منطقية تحل محل margin-left لدعم RTL وLTR تلقائيًا؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الخصائص المنطقية تنعكس تلقائيًا حسب اتجاه النص.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "margin-inline-start",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "margin-top",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "padding-block",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "left",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "في CSS Grid، أي خاصية تحدد قوالب الأعمدة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تحدد عدد وعرض الأعمدة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "grid-template-rows",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "grid-template-columns",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "place-items",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "flex-direction",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما قيمة box-sizing التي تضمن حساب padding وborder ضمن العرض المحدد؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "border-box تسهل بناء تخطيطات دقيقة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "content-box",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "border-box",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "padding-box",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "margin-box",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "استخدام <button> للعناصر القابلة للنقر أفضل من <div> من ناحية إمكانية الوصول.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الزر يدعم لوحة المفاتيح والتركيز افتراضيًا.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "تعمل Media Queries فقط على الهواتف الذكية ولا تعمل مع الشاشات العريضة.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تعمل مع أي حجم شاشة أو نوع وسائط.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "المتغيرات اللونية في CSS تُعرّف عادةً داخل :root وتُستخدم عبر var().",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تسهل بناء الثيمات وتحديث الألوان مركزياً.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "frontend::exam::اختبار JavaScript الحديثة (ES6+)",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::JavaScript",
+      "BranchNameAr": "JavaScript",
+      "BranchNameEn": "JavaScript",
+      "CourseKey": "frontend::course::JavaScript الحديثة من الصفر إلى التطبيق العملي",
+      "CourseTitle": "JavaScript الحديثة من الصفر إلى التطبيق العملي",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار JavaScript الحديثة (ES6+)",
+          "Description": "يغطي النطاق والمصفوفات وPromises وFetch API.",
+          "DurationMinutes": 20,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي دالة مصفوفة تعيد مصفوفة جديدة بعد تحويل كل عنصر؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "map ترجع مصفوفة بنفس الطول بعد تطبيق الدالة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "forEach",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "map",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "find",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "some",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما ناتج مقارنة === في JavaScript؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "=== مقارنة صارمة دون تحويل ضمني.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "مقارنة القيمة فقط",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "مقارنة القيمة والنوع معًا",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "إسناد قيمة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تحويل النوع تلقائيًا",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي دالة تُستخدم لإيقاف طلب fetch جاري التنفيذ؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تمرير signal ثم استدعاء abort() يلغي الطلب.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "AbortController.abort()",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "window.stop()",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "fetch.cancel()",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "promise.close()",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ماذا ترجع الدالة async دائمًا؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "أي دالة async تلف قيمتها المعادة داخل Promise.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "قيمة رقمية",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "Promise",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "مصفوفة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "undefined",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي كلمة مفتاحية تمنع إعادة إسناد قيمة جديدة للمتغير؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "const تمنع إعادة الإسناد للمرجع.",
+              "CorrectOptionOrder": 3,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "let",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "var",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "const",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "static",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "عند إرسال FormData عبر fetch، ماذا نفعل برأس Content-Type؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الضبط اليدوي يُفسد قيمة boundary.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "نضبطه يدويًا application/json",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "نترك المتصفح يضبطه مع boundary تلقائيًا",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "نحذف جسم الطلب",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "نرسله في URL",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي دالة مصفوفة تتحقق إن كان عنصر واحد على الأقل يحقق الشرط؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "some ترجع true عند أول مطابقة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "every",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "some",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "reduce",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "slice",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "تعمل let وconst بنطاق الكتلة (Block Scope) بخلاف var.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "هذا يمنع أخطاء التسرب خارج if وfor.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "تعدّل دالة filter() المصفوفة الأصلية مباشرةً.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "filter() تعيد مصفوفة جديدة ولا تغيّر الأصل.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يمكن استخدام Promise.all لتشغيل عدة طلبات مستقلة بالتوازي.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تنتظر اكتمال جميع الوعود وتعيد نتائجها كمصفوفة.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "frontend::exam::اختبار React وHooks وTypeScript",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::React",
+      "BranchNameAr": "React",
+      "BranchNameEn": "React",
+      "CourseKey": "frontend::course::بناء تطبيقات React احترافية باستخدام Hooks",
+      "CourseTitle": "بناء تطبيقات React احترافية باستخدام Hooks",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار React وHooks وTypeScript",
+          "Description": "يقيس مهارات بناء المكونات وإدارة الحالة والأنواع الساكنة.",
+          "DurationMinutes": 25,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الغرض من مفتاح key عند عرض قائمة عناصر في React؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "المفتاح الفريد يمنع إعادة الرسم الخاطئة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "تغيير اللون",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "مساعدة React في تتبع العناصر وتحديثها بكفاءة",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "تشفير البيانات",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تفعيل CSS",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي Hook يُستخدم لتثبيت مرجع دالة وتجنب إعادة إنشائها بلا داعٍ؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "useCallback تحفظ الدالة حسب الاعتمادات.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "useState",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "useCallback",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "useRef",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "useEffect",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ماذا تعني مصفوفة الاعتمادات الفارغة [] في useEffect؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "لا توجد اعتمادات تعيد تشغيل التأثير.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "تشغيل بعد كل Render",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "تشغيل مرة واحدة عند التركيب",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "عدم التشغيل أبدًا",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تشغيل عند الخطأ فقط",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي نوع في TypeScript أكثر أمانًا من any عند عدم معرفة الشكل؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "unknown يجبرك على التحقق من النوع قبل استخدامه.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "unknown",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "object",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "never",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "void",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "لماذا نفضّل Custom Hooks في المشاريع الكبيرة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تحسن تنظيم الكود وتقلل التكرار.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "لتعطيل الحالة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "لعزل وإعادة استخدام المنطق بين المكونات",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "لاستبدال HTML",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "لتسريع DNS",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي طريقة صحيحة لتحديث كائن داخل useState؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يجب تمرير نسخة جديدة حتى يرصد React التغيير.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "state.name = 'a'",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "setState(prev => ({ ...prev, name: 'a' }))",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "delete state.name",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "return state",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "في TypeScript، ما فائدة Generics؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تسمح بتمرير نوع كمعامل.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "إزالة جميع الأنواع",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "كتابة مكونات ودوال مرنة وآمنة نوعيًا",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "منع الـ API",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تشغيل المتصفح",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "لا يجوز استدعاء React Hooks داخل جمل شرطية if أو حلقات for.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يجب استدعاؤها دائمًا بنفس الترتيب في المستوى الأعلى للمكون.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يتم تشغيل فحوصات أنواع TypeScript تلقائيًا داخل المتصفح وقت التنفيذ.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تُفحص وقت البناء وتُزال الأنواع عند التحويل إلى JavaScript.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "تمرير دالة cleanup من useEffect يمنع تحديث حالة مكون تم تفكيكه.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تُستخدم لإلغاء المؤقتات والاشتراكات وطلبات fetch.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "backend::exam::اختبار SQL Server وتصميم قواعد البيانات",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::SQL Server",
+      "BranchNameAr": "SQL Server",
+      "BranchNameEn": "SQL Server",
+      "CourseKey": "backend::course::تصميم قواعد البيانات وتحسين الأداء في SQL Server",
+      "CourseTitle": "تصميم قواعد البيانات وتحسين الأداء في SQL Server",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار SQL Server وتصميم قواعد البيانات",
+          "Description": "يقيس فهمك للتطبيع والقيود وJOINs والفهارس ومبادئ ACID.",
+          "DurationMinutes": 25,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي JOIN يُرجع جميع الصفوف من الجدول الأيسر مع المطابقة من الأيمن؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الصفوف غير المطابقة تأخذ NULL للأعمدة اليمنى.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "INNER JOIN",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "LEFT JOIN",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "CROSS JOIN",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "SELF JOIN",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي قيد يمنع وجود قيم مكررة في عمود البريد الإلكتروني؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "UNIQUE يضمن تفرد القيم.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "CHECK",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "UNIQUE",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "DEFAULT",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "FOREIGN KEY",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي حرف في ACID يرمز إلى الديمومة (Durability)؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "بعد Commit تبقى التغييرات محفوظة حتى لو انقطع النظام.",
+              "CorrectOptionOrder": 4,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "A",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "C",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "I",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "D",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي عبارة تُستخدم لتصفية المجموعات الناتجة عن GROUP BY؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "HAVING تعمل بعد التجميع.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "WHERE",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "HAVING",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "DISTINCT",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "OFFSET",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الغرض من المفتاح الأجنبي (Foreign Key)؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يمنع إدخال مرجع غير موجود.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "تسريع البحث فقط",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "ضمان السلامة المرجعية بين الجداول",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "حذف الصفوف تلقائيًا",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تشفير الأعمدة",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي مستوى تطبيع يزيل الاعتمادات الجزئية على جزء من مفتاح مركب؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "التطبيع الثاني يعالج الاعتماد الجزئي.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "1NF",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "2NF",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "3NF",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "BCNF",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الأثر الجانبي لإضافة عدد مفرط من الفهارس على جدول كثير الكتابة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يجب تحديث كل فهرس عند تعديل البيانات.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "تسريع INSERT",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "إبطاء عمليات INSERT وUPDATE وDELETE",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "إلغاء الحاجة للمفاتيح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تقليل الحجم",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "تعمل جملة WHERE على تصفية الصفوف قبل تنفيذ GROUP BY.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "WHERE تقلل الصفوف الداخلة للتجميع.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "الفهرس العنقودي (Clustered Index) يمكن إنشاء أكثر من واحد منه لكل جدول.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الجدول يملك ترتيبًا فيزيائيًا واحدًا فقط.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "حذف سجل مرتبط بـ Restrict Delete يمنع الحذف إذا وُجدت سجلات تابعة.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يضمن عدم بقاء بيانات يتيمة.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "frontend::exam::اختبار Vite والاختبارات وإمكانية الوصول",
+      "CommunityKey": "frontend",
+      "CommunityNameAr": "تطوير الواجهات",
+      "CommunityNameEn": "Frontend Development",
+      "BranchKey": "frontend::Vite & Testing",
+      "BranchNameAr": "Vite والاختبارات",
+      "BranchNameEn": "Vite & Testing",
+      "CourseKey": "frontend::course::إعداد Vite وLint واختبارات الوحدة للواجهات",
+      "CourseTitle": "إعداد Vite وLint واختبارات الوحدة للواجهات",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار Vite والاختبارات وإمكانية الوصول",
+          "Description": "تقييم شامل لبيئة التطوير الحديثة والاختبارات وتجربة المستخدم.",
+          "DurationMinutes": 20,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي بادئة يجب إضافتها لمتغيرات البيئة لتظهر داخل كود Vite في المتصفح؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "Vite يكشف فقط المتغيرات التي تبدأ بـ VITE_.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "REACT_",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "VITE_",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "PUBLIC_",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "API_",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الفائدة الأساسية من إعداد server.proxy في vite.config.js؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يجعل الطلبات تبدو من نفس الأصل أثناء التطوير.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "ضغط الصور",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "توجيه طلبات /api محليًا وتجنب مشاكل CORS",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "إنشاء قاعدة بيانات",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تشفير JWT",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "لماذا نضبط timeout وproxyTimeout في Proxy عند رفع ملفات؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "المهلات القصيرة تسبب إلغاء الاتصال ECANCELED.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "لمنع انقطاع الاتصال قبل اكتمال الرفع",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "لتقليل جودة الصور",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "لإلغاء TLS",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "لتسريع الخطوط",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي سمة ARIA تخبر قارئ الشاشة بعرض رسالة خطأ فور ظهورها؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "role=\"alert\" تُعلن للمستخدم فورًا.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "role=\"alert\"",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "aria-hidden=\"true\"",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "tabIndex=\"-1\"",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "alt=\"\"",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الغرض من استخدام Mock لدالة fetch في اختبارات الوحدة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يسمح باختبار النجاح والأخطاء والمهلات بسهولة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "الاتصال بالإنتاج",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "اختبار المنطق بسرعة واستقرار دون شبكة خارجية",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "حذف الكود",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "نشر التطبيق",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ماذا يجب أن نفعل بملف .env.local؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يحتوي إعدادات محلية خاصة بكل مطوّر.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "رفعه إلى GitHub",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "إبقاءه خارج Git عبر .gitignore",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "وضعه داخل public/",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "مشاركته علنًا",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي عنصر يحسّن تجربة المستخدم عند فشل طلب الشبكة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يوضح الخطأ ويوفر مسارًا للحل.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "ترك الصفحة فارغة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "عرض رسالة عربية واضحة وزر إعادة المحاولة",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "إغلاق المتصفح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "طباعة الـ Stack Trace",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يجب وضع مفاتيح OpenAI أو أسرار الخادم في متغيرات VITE_ داخل Frontend.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "كل متغيرات VITE_ مكشوفة في حزمة المتصفح.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "تضمين aria-label للأزرار التي تحتوي أيقونة فقط يحسّن إمكانية الوصول.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يوفر وصفًا نصيًا لقارئات الشاشة.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يجب التحقق من نجاح lint وbuild والاختبارات قبل رفع التعديلات إلى الإنتاج.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يقلل احتمالية الأعطال وقت التشغيل.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "backend::exam::اختبار المصادقة وأمن JWT وDocker",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::Authentication & JWT",
+      "BranchNameAr": "Authentication وJWT",
+      "BranchNameEn": "Authentication & JWT",
+      "CourseKey": "backend::course::المصادقة والتفويض وحماية APIs بـ JWT وIdentity",
+      "CourseTitle": "المصادقة والتفويض وحماية APIs بـ JWT وIdentity",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار المصادقة وأمن JWT وDocker",
+          "Description": "تقييم متقدم لمفاهيم JWT وASP.NET Identity وأمن الحاويات.",
+          "DurationMinutes": 25,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما هي الأجزاء الثلاثة لرمز JWT بالترتيب؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تُفصل بنقطتين وتُرمّز بـ Base64Url.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "Payload, Header, Key",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "Header, Payload, Signature",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "Body, Token, Salt",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "Issuer, Claim, Hash",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي ادعاء (Claim) في JWT يحدد وقت انتهاء صلاحية التوكن؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "exp يمثل Unix timestamp للانتهاء.",
+              "CorrectOptionOrder": 3,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "iss",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "aud",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "exp",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "jti",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أين يجب تخزين مفتاح توقيع JWT في بيئة الإنتاج؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الأسرار لا تُرفع أبدًا إلى مستودع Git.",
+              "CorrectOptionOrder": 3,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "داخل Program.cs",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "في appsettings.json المرفوع لـ Git",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "في متغيرات البيئة أو Secret Manager",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "في Frontend",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "لماذا نستخدم Multi-stage build في Dockerfile؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تحسن الأمان وسرعة النشر.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "لزيادة حجم الصورة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "لتقليل حجم صورة التشغيل وإزالة أدوات البناء",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "لتشغيل قاعدتي بيانات",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "لتعطيل HTTPS",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "كيف تتحول قيمة المتغير OpenAI__ApiKey في ASP.NET Core؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "الشرطتان السفليتان __ تُمثلان الفاصل الهرمي : في Configuration.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "OpenAI/ApiKey",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "OpenAI:ApiKey",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "OpenAI.ApiKey",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "OpenAI-ApiKey",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما فائدة Rate Limiting على مسارات تسجيل الدخول؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يقيّد عدد الطلبات خلال فترة زمنية.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "زيادة سرعة قاعدة البيانات",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "تقليل خطر هجمات التخمين العنيف (Brute Force)",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "تمديد صلاحية JWT",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "تعطيل CORS",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي سياسة CORS أكثر أمانًا للإنتاج؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يقلل مخاطر الطلبات من نطاقات غير موثوقة.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "AllowAnyOrigin مع كل شيء",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "تحديد قائمة Origins معروفة فقط",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "تعطيل المصادقة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "قبول جميع المنافذ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "محتوى Payload داخل JWT مشفّر ولا يمكن قراءته دون المفتاح السري.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "Payload مرمّز بـ Base64Url فقط وليس مشفرًا؛ التوقيع يحميه من التعديل.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "لا يجوز تخزين كلمات مرور المستخدمين كنص صريح في قاعدة البيانات.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يجب استخدام Password Hashing آمن مثل ASP.NET Identity.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يُفضّل عدم تضمين ملف .env الفعلي داخل صورة Docker.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تُمرّر القيم الحساسة وقت التشغيل عبر Environment Variables.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Key": "backend::exam::اختبار شامل: أساسيات C# والبرمجة الكائنية",
+      "CommunityKey": "backend",
+      "CommunityNameAr": "تطوير الخلفية",
+      "CommunityNameEn": "Backend Development",
+      "BranchKey": "backend::C# & OOP",
+      "BranchNameAr": "C# وOOP",
+      "BranchNameEn": "C# & OOP",
+      "CourseKey": "backend::course::أساسيات C# والبرمجة الكائنية (OOP)",
+      "CourseTitle": "أساسيات C# والبرمجة الكائنية (OOP)",
+      "Status": "Published",
+      "MaxAttempts": 3,
+      "ShowResultsImmediately": true,
+      "ShowCorrectAnswers": true,
+      "Versions": [
+        {
+          "VersionNumber": 1,
+          "Title": "اختبار شامل: أساسيات C# والبرمجة الكائنية",
+          "Description": "يقيس إتقانك للأنواع والتغليف والوراثة وLINQ وasync/await.",
+          "DurationMinutes": 25,
+          "TotalPoints": 10,
+          "PassingScore": 7,
+          "Questions": [
+            {
+              "DisplayOrder": 1,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي مبدأ يعني إخفاء تفاصيل التنفيذ الداخلية وحماية الحالة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "التغليف يقيّد الوصول المباشر للحقول عبر Properties.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "الوراثة",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "التغليف (Encapsulation)",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "تعدد الأشكال",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "التجريد فقط",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 2,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "كم عدد الكلاسات التي يمكن أن يرث منها كلاس واحد مباشرة في C#؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "C# لا تدعم الوراثة المتعددة للكلاسات وتستخدم Interfaces بدلًا منها.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "كلاس واحد فقط",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "كلاسان",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "عدد غير محدود",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "صفر",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 3,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي دالة LINQ تُستخدم لتصفية العناصر وفق شرط معين؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "Where تعيد العناصر التي تحقق الشرط فقط.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "Select",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "Where",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "GroupBy",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "Join",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 4,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الكلمة المفتاحية التي تسمح بإعادة تعريف دالة في كلاس فرعي؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "override تُستخدم لإعادة تعريف دالة virtual أو abstract.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "static",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "override",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "sealed",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "readonly",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 5,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي نوع مجموعة يضمن تخزين أزواج مفتاح-قيمة فريدة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "Dictionary يوفر وصولًا سريعًا عبر مفتاح فريد.",
+              "CorrectOptionOrder": 3,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "List<T>",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "Queue<T>",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "Dictionary<TKey, TValue>",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "Stack<T>",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 6,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "ما الهدف من تمرير CancellationToken إلى الدوال غير المتزامنة؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "يساعد على تحرير الموارد فور إلغاء الطلب.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "تشفير البيانات",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "إلغاء العملية عند عدم الحاجة إليها",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "تسريع القرص",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "منع الاستثناءات تمامًا",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 7,
+              "Type": "MultipleChoice",
+              "Points": 1,
+              "Text": "أي خاصية في Class تُستخدم لضمان عدم الوراثة منه؟",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "sealed تمنع اشتقاق أي كلاس آخر منه.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "abstract",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "sealed",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 3,
+                  "Text": "partial",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 4,
+                  "Text": "internal",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 8,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "يمكن لكلاس واحد في C# تنفيذ أكثر من Interface في نفس الوقت.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "تدعم C# تنفيذ عدد غير محدود من الواجهات.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 9,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "استخدام async/await يُنشئ خيطًا (Thread) جديدًا دائمًا لكل عملية I/O.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "العمليات غير المتزامنة لـ I/O لا تحجز خيطًا إضافيًا أثناء الانتظار.",
+              "CorrectOptionOrder": 2,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": false
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": true
+                }
+              ]
+            },
+            {
+              "DisplayOrder": 10,
+              "Type": "TrueFalse",
+              "Points": 1,
+              "Text": "دالة Select في LINQ تُستخدم لتحويل شكل العناصر دون حذفها.",
+              "AcceptedAnswersJson": null,
+              "IsCaseSensitive": false,
+              "TableJson": null,
+              "Code": null,
+              "Explanation": "Select تقوم بعمل Projection لكل عنصر في التسلسل.",
+              "CorrectOptionOrder": 1,
+              "Options": [
+                {
+                  "DisplayOrder": 1,
+                  "Text": "صح",
+                  "IsCorrect": true
+                },
+                {
+                  "DisplayOrder": 2,
+                  "Text": "خطأ",
+                  "IsCorrect": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

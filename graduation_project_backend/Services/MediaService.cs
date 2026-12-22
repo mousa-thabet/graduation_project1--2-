@@ -341,6 +341,8 @@ public sealed class MediaService : IMediaService
         Guid mediaId,
         Guid? currentUserId,
         bool isAdmin,
+        string? rangeHeader = null,
+        string? ifRangeHeader = null,
         CancellationToken cancellationToken = default)
     {
         var (status, mediaFile) = await AuthorizeReadAsync(mediaId, currentUserId, isAdmin, cancellationToken);
@@ -351,12 +353,26 @@ public sealed class MediaService : IMediaService
 
         try
         {
-            var stream = await _mediaStorage.OpenReadAsync(mediaFile.StorageKey, cancellationToken);
+            var readRequest = new MediaReadRequest(
+                RangeHeader: string.IsNullOrWhiteSpace(rangeHeader) ? null : rangeHeader.Trim(),
+                IfRangeHeader: string.IsNullOrWhiteSpace(ifRangeHeader) ? null : ifRangeHeader.Trim());
+
+            var readResponse = await _mediaStorage.OpenReadAsync(
+                mediaFile.StorageKey,
+                readRequest,
+                cancellationToken);
+
             return new MediaContentResult(
                 MediaAccessStatus.Succeeded,
-                stream,
+                readResponse.ContentStream,
                 mediaFile.ContentType,
-                mediaFile.OriginalFileName);
+                mediaFile.OriginalFileName,
+                readResponse.StatusCode,
+                readResponse.AcceptRanges,
+                readResponse.ContentRange,
+                readResponse.ContentLength,
+                readResponse.ETag,
+                readResponse.LastModified);
         }
         catch (FileNotFoundException)
         {

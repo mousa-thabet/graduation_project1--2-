@@ -29,6 +29,8 @@ public interface IMediaService
         Guid mediaId,
         Guid? currentUserId,
         bool isAdmin,
+        string? rangeHeader = null,
+        string? ifRangeHeader = null,
         CancellationToken cancellationToken = default);
 
     Task<MediaDeleteStatus> DeleteAsync(
@@ -66,7 +68,13 @@ public sealed record MediaContentResult(
     MediaAccessStatus Status,
     Stream? ContentStream,
     string? ContentType,
-    string? OriginalFileName);
+    string? OriginalFileName,
+    int StatusCode = 200,
+    string? AcceptRanges = null,
+    string? ContentRange = null,
+    long? ContentLength = null,
+    string? ETag = null,
+    DateTimeOffset? LastModified = null);
 
 public enum MediaDeleteStatus
 {

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client.js";
-import { buildMediaContentPath, isGuid, resolveMediaContentUrl } from "../api/media.js";
+import {
+  buildMediaContentPath,
+  isGuid,
+  resolveMediaContentUrl,
+  uploadPostAttachmentRequest,
+  validatePostAttachmentFile,
+} from "../api/media.js";
 import { extractPostError } from "../api/postErrors.js";
 import {
   addCommentRequest,
@@ -454,14 +460,12 @@ export function useStudyPosts({ section = "Study" } = {}) {
     [currentUserId, token],
   );
 
+  const isCreatingPostRef = useRef(false);
+
   const addPost = useCallback(
     async ({ text, file, poll, achievement, type = "Post", communityId = null, branchId = null, tags = [] }) => {
-      if (file) {
-        throw new ApiError({
-          status: 400,
-          code: "unsupportedFeature",
-          message: "studyApp.composer.attachmentUnsupported",
-        });
+      if (isCreatingPostRef.current) {
+        return null;
       }
 
       if (Array.isArray(poll) && poll.length > 0) {
@@ -480,24 +484,58 @@ export function useStudyPosts({ section = "Study" } = {}) {
         });
       }
 
-      const mergedTags = extractHashtags(text, tags);
-      const created = await createPostRequest(
-        {
-          section,
-          type: toBackendType(type),
-          communityId: section === "Community" ? communityId : null,
-          branchId: section === "Community" && isGuid(branchId) ? branchId : null,
-          text,
-          tags: mergedTags,
-          achievementMinutes: achievement?.minutes ?? null,
-          achievementTask: achievement?.task ?? null,
-          achievementStreak: achievement?.streak ?? null,
-        },
-        { token },
-      );
+      isCreatingPostRef.current = true;
+      try {
+        let mediaIds = null;
+        if (file) {
+          const validationError = validatePostAttachmentFile(file);
+          if (validationError) {
+            const messageKey =
+              validationError === "empty"
+                ? "studyApp.composer.mediaEmpty"
+                : validationError === "tooLarge"
+                  ? "studyApp.composer.mediaTooLarge"
+                  : "studyApp.composer.mediaInvalidType";
+            throw new ApiError({
+              status: 400,
+              code: "invalidMedia",
+              message: messageKey,
+            });
+          }
 
-      setRawPosts((current) => mergeUniqueById(current, [created], { prepend: true }));
-      return created;
+          const uploaded = await uploadPostAttachmentRequest(file, { token });
+          if (!uploaded?.id) {
+            throw new ApiError({
+              status: 500,
+              code: "uploadFailed",
+              message: "studyApp.composer.mediaUploadFailed",
+            });
+          }
+          mediaIds = [uploaded.id];
+        }
+
+        const mergedTags = extractHashtags(text, tags);
+        const created = await createPostRequest(
+          {
+            section,
+            type: toBackendType(type),
+            communityId: section === "Community" ? communityId : null,
+            branchId: section === "Community" && isGuid(branchId) ? branchId : null,
+            text,
+            tags: mergedTags,
+            mediaIds,
+            achievementMinutes: achievement?.minutes ?? null,
+            achievementTask: achievement?.task ?? null,
+            achievementStreak: achievement?.streak ?? null,
+          },
+          { token },
+        );
+
+        setRawPosts((current) => mergeUniqueById(current, [created], { prepend: true }));
+        return created;
+      } finally {
+        isCreatingPostRef.current = false;
+      }
     },
     [section, token],
   );

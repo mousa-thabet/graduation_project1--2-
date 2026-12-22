@@ -20,6 +20,7 @@ server {
         proxy_ssl_verify on;
         proxy_ssl_verify_depth 2;
         proxy_request_buffering off;
+        proxy_buffering off;
         proxy_set_header Host $proxy_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -29,6 +30,7 @@ server {
         proxy_set_header Range $http_range;
         proxy_set_header If-Range $http_if_range;
         proxy_pass_request_headers on;
+        proxy_send_timeout 120s;
         proxy_read_timeout 120s;
     }
 

@@ -88,6 +88,16 @@ public sealed class CloudinaryMediaStorage : IMediaStorage
         string storageKey,
         CancellationToken cancellationToken = default)
     {
+        var response = await OpenReadAsync(storageKey, null, cancellationToken);
+        return response.ContentStream
+            ?? throw new InvalidOperationException("Cloudinary did not return a readable content stream.");
+    }
+
+    public async Task<MediaReadResponse> OpenReadAsync(
+        string storageKey,
+        MediaReadRequest? request,
+        CancellationToken cancellationToken = default)
+    {
         var asset = GetAssetInfo(storageKey);
 
         var expiresAt = DateTimeOffset.UtcNow
@@ -115,25 +125,68 @@ public sealed class CloudinaryMediaStorage : IMediaStorage
 
         var client = _httpClientFactory.CreateClient();
 
-        var response = await client.GetAsync(
-            uri,
+        using var httpRequest = new HttpRequestMessage(System.Net.Http.HttpMethod.Get, uri);
+        if (!string.IsNullOrWhiteSpace(request?.RangeHeader))
+        {
+            httpRequest.Headers.TryAddWithoutValidation("Range", request.RangeHeader);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request?.IfRangeHeader))
+        {
+            httpRequest.Headers.TryAddWithoutValidation("If-Range", request.IfRangeHeader);
+        }
+
+        var response = await client.SendAsync(
+            httpRequest,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
         try
         {
+            if (response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                var notSatisfiable = CreateReadResponse(response, contentStream: null);
+                response.Dispose();
+                return notSatisfiable;
+            }
+
             response.EnsureSuccessStatusCode();
 
             var stream = await response.Content.ReadAsStreamAsync(
                 cancellationToken);
 
-            return new ResponseOwnedStream(stream, response);
+            return CreateReadResponse(response, new ResponseOwnedStream(stream, response));
         }
         catch
         {
             response.Dispose();
             throw;
         }
+    }
+
+    private static MediaReadResponse CreateReadResponse(
+        HttpResponseMessage response,
+        Stream? contentStream)
+    {
+        var acceptRanges = response.Headers.AcceptRanges.Count > 0
+            ? string.Join(", ", response.Headers.AcceptRanges)
+            : null;
+
+        string? contentRange = response.Content.Headers.ContentRange?.ToString();
+        if (string.IsNullOrWhiteSpace(contentRange) &&
+            response.Content.Headers.TryGetValues("Content-Range", out var contentRangeValues))
+        {
+            contentRange = string.Join(", ", contentRangeValues);
+        }
+
+        return new MediaReadResponse(
+            ContentStream: contentStream,
+            StatusCode: (int)response.StatusCode,
+            AcceptRanges: acceptRanges,
+            ContentRange: contentRange,
+            ContentLength: response.Content.Headers.ContentLength,
+            ETag: response.Headers.ETag?.ToString(),
+            LastModified: response.Content.Headers.LastModified);
     }
 
     public async Task<bool> ExistsAsync(

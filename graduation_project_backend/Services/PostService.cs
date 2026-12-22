@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using graduation_project_backend.Data;
 using graduation_project_backend.DTOs.Content;
 using graduation_project_backend.Models.Content;
+using graduation_project_backend.Models.Media;
 using graduation_project_backend.Models.Notification;
 using graduation_project_backend.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -334,6 +335,62 @@ public sealed class PostService : IPostService
             return new PostMutationResult(PostMutationStatus.InvalidInput, null, tagError);
         }
 
+        var attachedMedia = new List<(MediaFile MediaFile, MediaType Type)>();
+        if (request.MediaIds is { Count: > 0 })
+        {
+            if (request.MediaIds.Any(id => id == Guid.Empty))
+            {
+                return new PostMutationResult(
+                    PostMutationStatus.InvalidInput,
+                    null,
+                    "Invalid media ID.");
+            }
+
+            var uniqueMediaIds = request.MediaIds.Distinct().ToList();
+            var mediaFiles = await _dbContext.MediaFiles
+                .AsNoTracking()
+                .Where(item => uniqueMediaIds.Contains(item.Id) && item.DeletedAtUtc == null)
+                .ToListAsync(cancellationToken);
+
+            var mediaById = mediaFiles.ToDictionary(item => item.Id);
+            foreach (var mediaId in uniqueMediaIds)
+            {
+                if (!mediaById.TryGetValue(mediaId, out var mediaFile))
+                {
+                    return new PostMutationResult(
+                        PostMutationStatus.InvalidInput,
+                        null,
+                        "One or more attached media files were not found or have been deleted.");
+                }
+
+                if (!mediaFile.OwnerUserId.HasValue || mediaFile.OwnerUserId.Value != userId)
+                {
+                    return new PostMutationResult(
+                        PostMutationStatus.Forbidden,
+                        null,
+                        "You can only attach your own media files to a post.");
+                }
+
+                if (mediaFile.Purpose != MediaPurpose.PostAttachment)
+                {
+                    return new PostMutationResult(
+                        PostMutationStatus.InvalidInput,
+                        null,
+                        "Attached media files must be uploaded with purpose 'PostAttachment'.");
+                }
+
+                if (!TryResolvePostMediaType(mediaFile.ContentType, out var mediaType))
+                {
+                    return new PostMutationResult(
+                        PostMutationStatus.InvalidInput,
+                        null,
+                        "Attached media file type is not supported for posts.");
+                }
+
+                attachedMedia.Add((mediaFile, mediaType));
+            }
+        }
+
         if (section == PostSection.Study)
         {
             if (request.CommunityId.HasValue || request.BranchId.HasValue)
@@ -423,6 +480,20 @@ public sealed class PostService : IPostService
                 Id = Guid.NewGuid(),
                 PostId = post.Id,
                 Value = tagValue
+            });
+        }
+
+        for (var i = 0; i < attachedMedia.Count; i++)
+        {
+            var (mediaFile, mediaType) = attachedMedia[i];
+            post.Media.Add(new PostMedia
+            {
+                Id = Guid.NewGuid(),
+                PostId = post.Id,
+                MediaId = mediaFile.Id,
+                Type = mediaType,
+                Name = mediaFile.OriginalFileName,
+                SortOrder = i
             });
         }
 
@@ -881,6 +952,31 @@ public sealed class PostService : IPostService
         }
 
         return Enum.TryParse(value.Trim(), ignoreCase: true, out parsed) && Enum.IsDefined(parsed);
+    }
+
+    private static bool TryResolvePostMediaType(string? contentType, out MediaType mediaType)
+    {
+        var normalized = contentType?.Split(';')[0].Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalized.StartsWith("image/", StringComparison.Ordinal))
+        {
+            mediaType = MediaType.Image;
+            return true;
+        }
+
+        if (normalized.StartsWith("video/", StringComparison.Ordinal))
+        {
+            mediaType = MediaType.Video;
+            return true;
+        }
+
+        if (normalized.StartsWith("audio/", StringComparison.Ordinal))
+        {
+            mediaType = MediaType.Audio;
+            return true;
+        }
+
+        mediaType = default;
+        return false;
     }
 
     private static bool TryNormalizeTags(

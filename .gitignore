@@ -27,3 +27,14 @@ CopilotIndices/
 *.pfx
 *.pem
 *.key
+
+# Local demo engagement credentials and bundles
+demo-engagement-credentials.local.json
+**/demo-engagement-credentials*.json
+demo-engagement-bundle.local.json
+**/demo-engagement-bundle*.json
+
+# Local backups, full archive, and WebDeploy publish profile
+frontend_git_backup/
+AreaTk-Docker.zip
+graduation_project_backend/Properties/PublishProfiles/site115774-WebDeploy.pubxml
